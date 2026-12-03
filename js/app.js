@@ -1,7 +1,7 @@
-import * as T from './timer.js';
-import { createApi } from './api.js';
-import { classStatus, fmtDate, cleanCode } from './firebase.js';
-import { notifyUrl } from './config.js';
+import * as T from './timer.js?v=5';
+import { createApi } from './api.js?v=5';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=5';
+import { notifyUrl } from './config.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -38,9 +38,8 @@ function show(view) {
 }
 
 function setHeader(c) {
-  ui.pill.textContent = c ? `삐요센세 · ${c.title}` : '삐요센세 · 다 같이 공부하는 시간';
-  ui.title.textContent = c ? c.title : '삐요센세 뽀모도로';
-  ui.period.textContent = c ? `공개 ${periodText(c)}` : '삐요센세 · 공유 타이머';
+  ui.title.textContent = c ? c.title : '소논문 타이머';
+  ui.period.textContent = c ? `공개 ${periodText(c)}` : '';
 }
 
 // ---------- 라우팅 ----------
@@ -165,7 +164,7 @@ function leaveRoom() {
   if (!room) return;
   room.store.leave();
   room = null;
-  document.title = '삐요센세 뽀모도로';
+  document.title = '소논문 타이머 · 삐요센세';
 }
 
 function checkWindow() {
