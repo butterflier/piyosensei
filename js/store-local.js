@@ -1,0 +1,54 @@
+// Firebase 설정 전 미리보기용 저장소. 같은 브라우저의 여러 탭끼리만 동기화됩니다.
+export function createLocalStore(room = 'main') {
+  const KEY = `piyo-timer:${room}`;
+  const PKEY = `piyo-presence:${room}`;
+  const ch = new BroadcastChannel(KEY);
+  const clientId = Math.random().toString(36).slice(2, 10);
+  let myName = '';
+  const listeners = new Set();
+  const presenceListeners = new Set();
+
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const readP = () => { try { return JSON.parse(localStorage.getItem(PKEY)) || {}; } catch { return {}; } };
+  const emit = () => { const v = read(); listeners.forEach((cb) => cb(v)); };
+  const emitP = () => {
+    const now = Date.now();
+    const names = Object.values(readP()).filter((p) => now - p.at < 6000).map((p) => p.name || '익명 병아리');
+    presenceListeners.forEach((cb) => cb(names));
+  };
+
+  ch.onmessage = (e) => { if (e.data === 'timer') emit(); else emitP(); };
+
+  const beat = () => {
+    const p = readP();
+    const now = Date.now();
+    for (const [k, v] of Object.entries(p)) if (now - v.at > 6000) delete p[k];
+    p[clientId] = { name: myName || '익명 병아리', at: now };
+    try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch {}
+    ch.postMessage('presence');
+    emitP();
+  };
+  beat();
+  setInterval(beat, 2000);
+  addEventListener('pagehide', () => {
+    const p = readP(); delete p[clientId];
+    try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch {}
+    ch.postMessage('presence');
+  });
+
+  return {
+    kind: 'local',
+    now: () => Date.now(),
+    subscribe(cb) { listeners.add(cb); cb(read()); return () => listeners.delete(cb); },
+    onConnection(cb) { cb(true); return () => {}; },
+    async transact(fn) {
+      const next = fn(read());
+      if (next === undefined) return;
+      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+      ch.postMessage('timer');
+      emit();
+    },
+    onPresence(cb) { presenceListeners.add(cb); emitP(); return () => presenceListeners.delete(cb); },
+    setName(name) { myName = name; beat(); },
+  };
+}

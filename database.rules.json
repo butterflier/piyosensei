@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": true,
+        "timer": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['mode', 'running', 'remaining', 'round', 'settings']) && newData.child('mode').isString() && newData.child('running').isBoolean() && newData.child('remaining').isNumber() && newData.child('round').isNumber()"
+        },
+        "presence": {
+          "$client": {
+            ".write": true,
+            ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length <= 24)"
+          }
+        }
+      }
+    }
+  }
+}

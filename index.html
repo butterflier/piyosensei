@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>삐요센세 뽀모도로</title>
+  <meta name="description" content="모두가 같은 화면으로 보는 삐요센세 공유 뽀모도로 타이머">
+  <link rel="icon" href="assets/img/piyo-smile.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="note" id="note">
+    <div class="holes" aria-hidden="true"></div>
+    <img class="deco ribbon" src="assets/img/ribbon.png" alt="" aria-hidden="true">
+    <img class="deco tape" src="assets/img/tape.png" alt="" aria-hidden="true">
+    <img class="deco star1" src="assets/img/star-upper.png" alt="" aria-hidden="true">
+    <img class="deco star2" src="assets/img/star-lower.png" alt="" aria-hidden="true">
+
+    <div class="inner">
+      <span class="pill">삐요센세 · 다 같이 공부하는 시간</span>
+      <h1>삐요센세 뽀모도로</h1>
+      <div class="underline" aria-hidden="true"></div>
+
+      <div class="modes" role="group" aria-label="타이머 종류">
+        <button type="button" data-mode="focus" aria-pressed="true">집중</button>
+        <button type="button" data-mode="short" aria-pressed="false">짧은 휴식</button>
+        <button type="button" data-mode="long" aria-pressed="false">긴 휴식</button>
+      </div>
+
+      <section class="stage" id="stage">
+        <div class="time-wrap">
+          <div class="mode-label" id="modeLabel">집중</div>
+          <div class="time" id="time" aria-live="off">25:00</div>
+          <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+          <div class="round" id="round">1번째 뽀모도로</div>
+        </div>
+        <div class="piyo">
+          <div class="bubble" id="bubble">준비됐나요?</div>
+          <img id="piyoImg" src="assets/img/piyo-peek.webp" alt="삐요쨩">
+        </div>
+      </section>
+
+      <div class="controls">
+        <button class="btn primary" id="toggle" type="button" disabled>시작</button>
+        <button class="btn" id="reset" type="button" disabled>처음부터</button>
+        <button class="btn" id="skip" type="button" disabled>다음 단계로</button>
+      </div>
+
+      <div class="together">
+        <div class="people" id="people"><strong>0명</strong>이 함께 보는 중</div>
+        <div class="me">
+          <label for="name">내 이름</label>
+          <input id="name" maxlength="12" placeholder="익명 병아리">
+          <button class="icon-btn" id="sound" type="button" aria-pressed="false">소리 꺼짐</button>
+          <button class="icon-btn" id="openSettings" type="button">시간 설정</button>
+        </div>
+      </div>
+      <div class="last" id="last"></div>
+
+      <div class="footer">
+        <span id="conn"><span class="status-dot off"></span>연결 중…</span>
+        <span>삐요센세 · 공유 타이머</span>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" id="settingsForm">
+      <h2>시간 설정</h2>
+      <label>집중 (분) <input type="number" name="focus" min="1" max="180" required></label>
+      <label>짧은 휴식 (분) <input type="number" name="short" min="1" max="180" required></label>
+      <label>긴 휴식 (분) <input type="number" name="long" min="1" max="180" required></label>
+      <label>긴 휴식 간격 (회) <input type="number" name="every" min="1" max="12" required></label>
+      <p>바꾸면 모두의 타이머가 지금 단계의 처음으로 돌아가요.</p>
+      <div class="row">
+        <button class="icon-btn" value="cancel" formnovalidate>취소</button>
+        <button class="btn primary" value="save" style="min-width:auto;font-size:16px;padding:6px 18px">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <img id="toastImg" src="assets/img/ringo-veryverygoodgood.webp" alt="">
+    <div><b id="toastTitle"></b><span id="toastText"></span></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
