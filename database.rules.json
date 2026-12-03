@@ -1,16 +1,36 @@
 {
   "rules": {
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !root.child('admins').exists() && newData.val() === true"
+      }
+    },
+    "adminCodes": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+    },
+    "classes": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$classId": {
+        ".validate": "newData.hasChildren(['title', 'startDate', 'endDate', 'startAt', 'endAt', 'minutes']) && newData.child('title').isString() && newData.child('title').val().length <= 40 && newData.child('startAt').isNumber() && newData.child('endAt').isNumber() && newData.child('minutes').isNumber() && newData.child('minutes').val() >= 1 && newData.child('minutes').val() <= 600"
+      }
+    },
     "rooms": {
-      "$room": {
-        ".read": true,
-        "timer": {
-          ".write": true,
-          ".validate": "newData.hasChildren(['mode', 'running', 'remaining', 'round', 'settings']) && newData.child('mode').isString() && newData.child('running').isBoolean() && newData.child('remaining').isNumber() && newData.child('round').isNumber()"
-        },
-        "presence": {
-          "$client": {
-            ".write": true,
-            ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length <= 24)"
+      "$classId": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        "$code": {
+          ".read": true,
+          "timer": {
+            ".write": "root.child('rooms').child($classId).child($code).child('key').val() === true && root.child('classes').child($classId).exists() && now >= root.child('classes').child($classId).child('startAt').val() && now <= root.child('classes').child($classId).child('endAt').val()",
+            ".validate": "newData.hasChildren(['running', 'done', 'remaining', 'duration']) && newData.child('running').isBoolean() && newData.child('done').isBoolean() && newData.child('remaining').isNumber() && newData.child('duration').isNumber()"
+          },
+          "presence": {
+            "$client": {
+              ".write": "root.child('rooms').child($classId).child($code).child('key').val() === true",
+              ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length <= 24)"
+            }
           }
         }
       }

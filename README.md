@@ -1,25 +1,26 @@
 # 삐요센세 뽀모도로
 
-앱을 쓰는 모든 사람이 같은 뽀모도로 타이머를 실시간으로 함께 보는 웹앱입니다.
-누군가 시작, 일시정지, 처음부터, 다음 단계로, 시간 설정을 바꾸면 모두의 화면에 바로 반영됩니다.
+수업마다 학생들이 같은 타이머를 실시간으로 함께 보는 웹앱입니다.
 
-- 빌드 없는 정적 사이트(HTML, CSS, JS 모듈)라서 GitHub Pages에 그대로 올리면 됩니다.
-- 실시간 동기화는 Firebase Realtime Database(무료 Spark 요금제)를 씁니다.
-- `js/config.js`가 비어 있으면 같은 브라우저의 탭끼리만 공유되는 미리보기 모드로 돌아갑니다.
+- 첫 화면에 수업 목록이 나오고, 수업을 고르면 초대코드를 입력합니다. 코드가 맞으면 그 수업의 타이머로 들어갑니다.
+- 수업마다 초대코드, 공개 기간(시작일 00:00 ~ 종료일 23:59, 한국 시간), 타이머 시간(분)을 따로 정합니다.
+- 타이머는 시작, 일시정지, 완료만 있습니다. 누가 누르든 모두의 화면에 바로 반영되고, 시간이 다 되면 자동으로 완료됩니다.
+- 관리자 페이지 `admin.html`에서 Google로 로그인해 수업을 만들고 고칩니다. 처음 로그인한 계정 하나만 관리자가 됩니다.
+- 빌드 없는 정적 사이트이고, 실시간 동기화와 로그인은 Firebase 무료 요금제로 합니다.
 
-## 동작 방식
+## 보안 방식
 
-- 타이머는 `rooms/main/timer` 한 곳에 저장됩니다. 남은 시간을 계속 쓰지 않고 `endAt`(끝나는 시각)만 저장하므로, 각 화면이 서버 시간 기준으로 똑같이 계산합니다.
-- 시간이 다 되면 아무 화면이나 트랜잭션으로 다음 단계(집중 → 짧은 휴식, 4번째마다 긴 휴식)로 넘깁니다. 여러 명이 동시에 넘겨도 한 번만 넘어갑니다.
-- 아무도 없는 동안 시간이 지나도, 다음에 들어온 사람이 지나간 단계를 따라잡아 정확한 위치를 보여 줍니다.
-- `?room=이름`을 주소 뒤에 붙이면 별도 타이머 방을 쓸 수 있습니다. 기본은 `main`입니다.
+- 초대코드는 DB 경로의 일부(`rooms/{수업}/{코드}`)라서 코드를 모르면 그 수업의 타이머를 읽거나 쓸 수 없습니다. 수업 목록은 누구나 볼 수 있습니다.
+- 공개 기간 밖에는 Firebase 규칙이 서버 시간 기준으로 타이머 쓰기를 막습니다.
+- 수업 만들기·수정·삭제와 코드 확인은 관리자 계정만 할 수 있습니다.
+- 규칙은 `database.rules.json`에 있고, Firebase 콘솔 > Realtime Database > 규칙에 붙여 넣어 게시해야 적용됩니다.
 
 ## Firebase 설정
 
-1. https://console.firebase.google.com 에서 프로젝트를 만듭니다. Google 애널리틱스는 꺼도 됩니다.
-2. 빌드 > Realtime Database > 데이터베이스 만들기. 위치는 싱가포르(asia-southeast1)를 고르고 "잠금 모드"로 시작합니다.
-3. 규칙 탭에 `database.rules.json` 내용을 붙여 넣고 게시합니다.
-4. 프로젝트 설정 > 일반 > 내 앱 > 웹 앱(`</>`) 추가. 표시되는 `firebaseConfig`를 `js/config.js`에 붙여 넣습니다. `databaseURL`이 꼭 있어야 합니다.
+1. Realtime Database를 만들고 `database.rules.json`을 규칙으로 게시합니다.
+2. Authentication > 로그인 방법에서 Google을 켭니다.
+3. Authentication > 설정 > 승인된 도메인에 `butterflier.github.io`를 추가합니다.
+4. 프로젝트 설정 > 내 앱 > 웹 앱의 `firebaseConfig`(apiKey, authDomain, databaseURL, projectId, appId)를 `js/config.js`에 넣습니다.
 
 ## 로컬에서 실행
 
@@ -27,12 +28,13 @@
 python3 -m http.server 8000
 ```
 
-브라우저에서 http://localhost:8000 을 엽니다.
+Firebase에 연결하지 못하면 미리보기 데이터(코드 `piyo`)로 동작합니다.
 
 ## 파일
 
+- `js/app.js`: 수업 목록, 코드 입력, 타이머 화면
+- `js/admin.js`: 관리자 페이지
 - `js/timer.js`: 타이머 상태 계산(순수 함수)
-- `js/store-firebase.js`: Firebase 실시간 동기화, 접속자 표시
+- `js/api.js`, `js/firebase.js`, `js/store-firebase.js`: Firebase 연결
 - `js/store-local.js`: 미리보기용 탭 간 동기화
-- `js/app.js`: 화면과 버튼
-- `assets/img/`: 디자인 툴킷 장식(리본, 테이프, 별, 제본 구멍)과 삐요쨩 이모티콘, 삐요링고 이미지
+- `assets/img/`: 디자인 툴킷 장식과 삐요쨩 이모티콘, 삐요링고 이미지

@@ -1,120 +1,220 @@
 import * as T from './timer.js';
-import { firebaseConfig } from './config.js';
-import { createLocalStore } from './store-local.js';
+import { createApi } from './api.js';
+import { classStatus, fmtDate, cleanCode } from './firebase.js';
 
 const $ = (id) => document.getElementById(id);
-const room = new URLSearchParams(location.search).get('room') || 'main';
-
 const ui = {
-  note: $('note'), stage: $('stage'), time: $('time'), bar: $('bar'), modeLabel: $('modeLabel'),
-  round: $('round'), bubble: $('bubble'), piyo: $('piyoImg'), toggle: $('toggle'), reset: $('reset'),
-  skip: $('skip'), people: $('people'), name: $('name'), sound: $('sound'), last: $('last'), conn: $('conn'),
-  settings: $('settings'), settingsForm: $('settingsForm'), openSettings: $('openSettings'),
+  pill: $('pill'), title: $('title'), period: $('period'), conn: $('conn'),
+  views: { list: $('listView'), code: $('codeView'), closed: $('closedView'), timer: $('timerView') },
+  classList: $('classList'),
+  codeForm: $('codeForm'), codeInput: $('codeInput'), codeError: $('codeError'), codeClass: $('codeClass'), codeDates: $('codeDates'), codeSubmit: $('codeSubmit'),
+  closedTitle: $('closedTitle'), closedMsg: $('closedMsg'), closedPiyo: $('closedPiyo'),
+  stage: $('stage'), time: $('time'), bar: $('bar'), modeLabel: $('modeLabel'), round: $('round'),
+  bubble: $('bubble'), piyo: $('piyoImg'), toggle: $('toggle'), complete: $('complete'),
+  people: $('people'), name: $('name'), sound: $('sound'), last: $('last'),
   toast: $('toast'), toastImg: $('toastImg'), toastTitle: $('toastTitle'), toastText: $('toastText'),
 };
 
 const img = (n) => `assets/img/${n}.webp`;
-
 const pref = {
   get(k, d) { try { return localStorage.getItem(`piyo:${k}`) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(`piyo:${k}`, v); } catch {} },
+  set(k, v) { try { if (v == null) localStorage.removeItem(`piyo:${k}`); else localStorage.setItem(`piyo:${k}`, v); } catch {} },
 };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const periodText = (c) => `${fmtDate(c.startDate)} 00:00 ~ ${fmtDate(c.endDate)} 23:59`;
 
-let store;
+let api;
+let classes = [];
+let current = null;      // 지금 보고 있는 수업
+let offClass = null;
+let room = null;         // { store, classId }
 let state = T.initialState();
 let loaded = false;
-let prevKey = null;
-let lastCatchUp = 0;
 let soundOn = pref.get('sound', '0') === '1';
 
-async function init() {
-  if (firebaseConfig) {
-    try {
-      const { createFirebaseStore } = await import('./store-firebase.js');
-      store = await createFirebaseStore(firebaseConfig, room);
-    } catch (e) {
-      console.error('Firebase 연결 실패, 미리보기 모드로 실행합니다.', e);
-    }
-  }
-  if (!store) store = createLocalStore(room);
+function show(view) {
+  for (const [k, el] of Object.entries(ui.views)) el.hidden = k !== view;
+}
 
-  ui.name.value = pref.get('name', '');
-  store.setName(ui.name.value.trim());
+function setHeader(c) {
+  ui.pill.textContent = c ? `삐요센세 · ${c.title}` : '삐요센세 · 다 같이 공부하는 시간';
+  ui.title.textContent = c ? c.title : '삐요센세 뽀모도로';
+  ui.period.textContent = c ? `공개 ${periodText(c)}` : '삐요센세 · 공유 타이머';
+}
 
-  store.onConnection((ok) => {
-    const local = store.kind === 'local';
-    ui.conn.innerHTML = `<span class="status-dot${ok ? '' : ' off'}"></span>` +
-      (local ? '<span class="badge-local">미리보기 모드 · 이 브라우저의 탭끼리만 공유돼요</span>'
-        : ok ? '실시간 연결됨' : '연결이 끊겼어요 · 다시 연결하는 중');
+// ---------- 라우팅 ----------
+function route() {
+  const m = location.hash.match(/^#\/c\/([^/]+)/);
+  leaveRoom();
+  if (offClass) { offClass(); offClass = null; }
+  current = null;
+  if (!m) { setHeader(null); renderList(); show('list'); return; }
+  const id = decodeURIComponent(m[1]);
+  let first = true;
+  offClass = api.onClass(id, (c) => {
+    if (!c) { location.hash = '#/'; return; }
+    const changed = !current || current.startAt !== c.startAt || current.endAt !== c.endAt;
+    current = c;
+    setHeader(c);
+    if (room) { if (changed) checkWindow(); return; }
+    if (first) { first = false; openClass(c); }
+    else if (!ui.views.code.hidden || !ui.views.closed.hidden) openClass(c);
   });
+}
 
+async function openClass(c) {
+  const st = classStatus(c, api.now());
+  if (st !== 'open') return showClosed(c, st);
+  const saved = pref.get(`code:${c.id}`, '');
+  if (saved && await api.checkCode(c.id, saved)) return enterRoom(c, saved);
+  ui.codeClass.textContent = c.title;
+  ui.codeDates.textContent = `공개 ${periodText(c)}`;
+  ui.codeError.textContent = '';
+  ui.codeInput.value = '';
+  show('code');
+  ui.codeInput.focus();
+}
+
+function showClosed(c, st) {
+  ui.closedTitle.textContent = c.title;
+  ui.closedMsg.innerHTML = st === 'before'
+    ? `아직 공개 전이에요.<br>${esc(fmtDate(c.startDate))} 00:00부터 들어올 수 있어요.`
+    : `공개 기간이 끝났어요.<br>${esc(fmtDate(c.endDate))} 23:59까지 열려 있었어요.`;
+  ui.closedPiyo.src = img(st === 'before' ? 'piyo-peek' : 'piyo-sulky');
+  show('closed');
+}
+
+// ---------- 수업 리스트 ----------
+let lastListHtml = '';
+function renderList() {
+  if (!classes.length) {
+    lastListHtml = '';
+    ui.classList.innerHTML = '<li class="empty">아직 열린 수업이 없어요</li>';
+    return;
+  }
+  const now = api.now();
+  const label = { open: '공개 중', before: '공개 전', after: '종료' };
+  const html = classes.map((c, i) => {
+    const st = classStatus(c, now);
+    return `<li><button type="button" class="class-item${st === 'open' ? '' : ' is-closed'}" data-id="${esc(c.id)}">
+      <span class="class-num">${i + 1}</span>
+      <span class="class-main"><span class="class-name">${esc(c.title)}</span>
+      <span class="class-dates">${esc(periodText(c))} · ${c.minutes}분 타이머</span></span>
+      <span class="badge ${st}">${label[st]}</span></button></li>`;
+  }).join('');
+  if (html !== lastListHtml) { lastListHtml = html; ui.classList.innerHTML = html; }
+}
+
+ui.classList.addEventListener('click', (e) => {
+  const b = e.target.closest('.class-item');
+  if (b) location.hash = `#/c/${encodeURIComponent(b.dataset.id)}`;
+});
+
+document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => {
+  if (room && current) pref.set(`code:${current.id}`, null);
+  location.hash = '#/';
+}));
+
+// ---------- 초대코드 ----------
+ui.codeForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!current) return;
+  const code = cleanCode(ui.codeInput.value);
+  ui.codeSubmit.disabled = true;
+  ui.codeError.textContent = '';
+  const ok = await api.checkCode(current.id, code);
+  ui.codeSubmit.disabled = false;
+  if (!ok) {
+    ui.codeError.textContent = '코드가 맞지 않아요. 다시 확인해 주세요.';
+    ui.codeInput.select();
+    return;
+  }
+  if (classStatus(current, api.now()) !== 'open') return showClosed(current, classStatus(current, api.now()));
+  pref.set(`code:${current.id}`, code);
+  enterRoom(current, code);
+});
+
+// ---------- 타이머 방 ----------
+async function enterRoom(c, code) {
+  const store = await api.store(c.id, code);
+  room = { store, classId: c.id };
+  loaded = false;
+  state = T.normalize(null, c.minutes);
+  [ui.toggle, ui.complete].forEach((b) => (b.disabled = true));
+  lastMood = '';
+  show('timer');
+  store.setName(ui.name.value.trim());
   store.onPresence((names) => {
     const chips = names.slice(0, 12).map((n) => `<span class="chip">${esc(n)}</span>`).join('');
     const more = names.length > 12 ? `<span>외 ${names.length - 12}명</span>` : '';
     ui.people.innerHTML = `<strong>${names.length}명</strong>이 함께 보는 중 ${chips}${more}`;
   });
-
+  let prevDone = null;
   store.subscribe((raw) => {
-    state = T.normalize(raw);
-    const key = `${state.mode}:${state.round}`;
-    if (loaded && prevKey && key !== prevKey && ['auto', 'skip'].includes(state.lastAction?.type)) {
-      celebrate(prevKey.split(':')[0], state);
-    }
-    prevKey = key;
-    if (!loaded) {
-      loaded = true;
-      [ui.toggle, ui.reset, ui.skip].forEach((b) => (b.disabled = false));
-    }
+    if (!room || room.store !== store) return;
+    state = T.normalize(raw, current?.minutes);
+    if (loaded && prevDone === false && state.done) celebrate();
+    prevDone = state.done;
+    if (!loaded) { loaded = true; [ui.toggle, ui.complete].forEach((b) => (b.disabled = false)); }
     render();
   });
+}
 
-  setInterval(tick, 250);
+function leaveRoom() {
+  if (!room) return;
+  room.store.leave();
+  room = null;
+  document.title = '삐요센세 뽀모도로';
+}
+
+function checkWindow() {
+  if (!current) return;
+  const st = classStatus(current, api.now());
+  if (room && st !== 'open') { leaveRoom(); showClosed(current, st); }
 }
 
 const me = () => ui.name.value.trim() || '익명 병아리';
+const act = (fn) => room?.store.transact((cur) => fn(T.normalize(cur, current?.minutes), room.store.now(), me()));
 
-function act(fn) {
-  return store.transact((cur) => fn(T.normalize(cur), store.now(), me()));
-}
-
+let lastCatchUp = 0;
 function tick() {
-  if (!loaded) return;
-  const now = store.now();
+  if (!room) {
+    if (!ui.views.list.hidden) renderList();
+    return;
+  }
+  checkWindow();
+  if (!room || !loaded) return;
+  const now = room.store.now();
   if (state.running && state.endAt <= now && now - lastCatchUp > 1000) {
     lastCatchUp = now;
-    store.transact((cur) => T.catchUp(T.normalize(cur), store.now()));
+    room.store.transact((cur) => T.catchUp(T.normalize(cur, current?.minutes), room.store.now()));
   }
   render();
 }
 
 function mood(s, left) {
-  const full = left >= T.duration(s) - 500;
-  if (s.mode === 'focus') {
-    if (!s.running && full) return ['piyo-peek', '준비됐나요? 시작을 눌러 주세요'];
-    if (!s.running) return ['piyo-troubled', '잠깐 멈췄어요'];
-    if (left <= 60 * 1000) return ['piyo-shout', '조금만 더! 거의 다 왔어요'];
-    return ['piyo-serious', '집중! 딴짓 금지예요'];
-  }
-  if (!s.running) return ['piyo-aha', s.mode === 'long' ? '긴 휴식을 시작할까요?' : '쉬는 시간을 시작할까요?'];
-  if (left <= 30 * 1000) return ['piyo-surprised', '곧 다시 집중이에요'];
-  return ['piyo-smile', s.mode === 'long' ? '푹 쉬어요. 정말 잘했어요' : '물 한 잔 마시고 와요'];
+  if (s.done) return ['piyo-smile', '수고했어요! 오늘도 해냈어요'];
+  if (!s.running && left >= s.duration - 500) return ['piyo-peek', '준비됐나요? 시작을 눌러 주세요'];
+  if (!s.running) return ['piyo-troubled', '잠깐 멈췄어요'];
+  if (left <= 60 * 1000) return ['piyo-shout', '조금만 더! 거의 다 왔어요'];
+  return ['piyo-serious', '집중! 딴짓 금지예요'];
 }
 
 let lastMood = '';
 function render() {
-  const now = store ? store.now() : Date.now();
+  const now = room ? room.store.now() : Date.now();
   const left = T.timeLeft(state, now);
-  const total = T.duration(state);
+  const total = state.duration;
   const text = T.fmt(left);
   ui.time.textContent = text;
   ui.bar.style.width = `${Math.min(100, ((total - left) / total) * 100)}%`;
-  ui.modeLabel.textContent = T.MODES[state.mode].label + (state.running ? '' : ' · 멈춤');
-  ui.stage.classList.toggle('is-break', state.mode !== 'focus');
-  const every = state.settings.every;
-  ui.round.textContent = `${state.round}번째 뽀모도로 · ${every}번마다 긴 휴식`;
-  ui.toggle.textContent = state.running ? '일시정지' : (left < total - 500 ? '이어서 시작' : '시작');
-  document.querySelectorAll('.modes button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
-  document.title = `${text} ${T.MODES[state.mode].label} · 삐요센세`;
+  const fresh = !state.running && !state.done && left >= total - 500;
+  ui.modeLabel.textContent = state.done ? '완료' : state.running ? '집중 중' : fresh ? '준비' : '일시정지';
+  ui.stage.classList.toggle('is-break', state.done);
+  ui.round.textContent = `${current?.minutes ?? ''}분 타이머`;
+  ui.toggle.textContent = state.running ? '일시정지' : state.done ? '다시 시작' : fresh ? '시작' : '이어서 시작';
+  ui.complete.disabled = !loaded || state.done;
+  document.title = `${text} · ${current?.title || '삐요센세'}`;
 
   const [face, line] = mood(state, left);
   if (face + line !== lastMood) {
@@ -125,10 +225,9 @@ function render() {
 
   const a = state.lastAction;
   if (a) {
-    const verbs = { start: '시작했어요', pause: '일시정지했어요', reset: '처음으로 되돌렸어요', mode: '타이머 종류를 바꿨어요', skip: '다음 단계로 넘겼어요', settings: '시간 설정을 바꿨어요', auto: '다음 단계로 넘어갔어요' };
-    const who = a.type === 'auto' ? '시간이 다 돼서' : `${a.by}님이`;
-    ui.last.textContent = `${who} ${verbs[a.type] || ''} · ${ago(now - a.at)}`;
-  }
+    const verbs = { start: '시작했어요', restart: '다시 시작했어요', pause: '일시정지했어요', complete: '완료했어요', auto: '' };
+    ui.last.textContent = a.type === 'auto' ? `시간이 다 돼서 끝났어요 · ${ago(now - a.at)}` : `${a.by}님이 ${verbs[a.type] || ''} · ${ago(now - a.at)}`;
+  } else ui.last.textContent = '';
 }
 
 function ago(ms) {
@@ -139,36 +238,23 @@ function ago(ms) {
   return `${Math.floor(s / 3600)}시간 전`;
 }
 
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
 let toastTimer;
-function celebrate(fromMode, s) {
-  let pic, title, text;
-  if (fromMode === 'focus' && s.mode === 'long') {
-    [pic, title, text] = ['ringo-veryverygood', `${s.settings.every}번 완주!`, '긴 휴식 시간이에요. 최고예요'];
-  } else if (fromMode === 'focus') {
-    [pic, title, text] = ['ringo-veryverygoodgood', '집중 끝!', '정말 잘했어요. 잠깐 쉬어요'];
-  } else {
-    [pic, title, text] = ['ringo-verygood', '다시 집중!', `${s.round}번째 뽀모도로를 시작해요`];
-  }
-  ui.toastImg.src = img(pic);
-  ui.toastTitle.textContent = title;
-  ui.toastText.textContent = text;
+function celebrate() {
+  ui.toastImg.src = img('ringo-veryverygoodgood');
+  ui.toastTitle.textContent = '타이머 완료!';
+  ui.toastText.textContent = '정말 잘했어요. 푹 쉬어요';
   ui.toast.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 6000);
-  chime(fromMode === 'focus');
+  chime();
 }
 
 let audioCtx;
-function chime(happy) {
+function chime() {
   if (!soundOn) return;
   try {
     audioCtx ||= new AudioContext();
-    const notes = happy ? [784, 988, 1175] : [660, 784];
-    notes.forEach((f, i) => {
+    [784, 988, 1175].forEach((f, i) => {
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       const t = audioCtx.currentTime + i * 0.18;
@@ -184,55 +270,48 @@ function chime(happy) {
   } catch {}
 }
 
-function renderSound() {
-  ui.sound.textContent = soundOn ? '소리 켜짐' : '소리 꺼짐';
-  ui.sound.setAttribute('aria-pressed', String(soundOn));
-}
-
-// 이벤트
+// ---------- 버튼 ----------
 ui.toggle.addEventListener('click', () => act((s, now, by) => (s.running ? T.pause(s, now, by) : T.start(s, now, by))));
-ui.reset.addEventListener('click', () => act(T.reset));
-ui.skip.addEventListener('click', () => act(T.skip));
-document.querySelectorAll('.modes button').forEach((b) =>
-  b.addEventListener('click', () => {
-    if (b.dataset.mode === state.mode) return;
-    act((s, now, by) => T.setMode(s, b.dataset.mode, now, by));
-  }));
+ui.complete.addEventListener('click', () => act(T.complete));
 
 let nameTimer;
+ui.name.value = pref.get('name', '');
 ui.name.addEventListener('input', () => {
   clearTimeout(nameTimer);
   nameTimer = setTimeout(() => {
     pref.set('name', ui.name.value.trim());
-    store?.setName(ui.name.value.trim());
+    room?.store.setName(ui.name.value.trim());
   }, 400);
 });
 
+function renderSound() {
+  ui.sound.textContent = soundOn ? '소리 켜짐' : '소리 꺼짐';
+  ui.sound.setAttribute('aria-pressed', String(soundOn));
+}
 ui.sound.addEventListener('click', () => {
   soundOn = !soundOn;
   pref.set('sound', soundOn ? '1' : '0');
   renderSound();
-  if (soundOn) chime(true);
+  if (soundOn) chime();
 });
 renderSound();
 
-ui.openSettings.addEventListener('click', () => {
-  const f = ui.settingsForm.elements;
-  for (const k of ['focus', 'short', 'long', 'every']) f[k].value = state.settings[k];
-  ui.settings.showModal();
-});
-ui.settings.addEventListener('close', () => {
-  if (ui.settings.returnValue !== 'save') return;
-  const f = ui.settingsForm.elements;
-  const next = Object.fromEntries(['focus', 'short', 'long', 'every'].map((k) => [k, f[k].value]));
-  act((s, now, by) => T.applySettings(s, next, now, by));
-});
-
 document.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA'].includes(document.activeElement?.tagName) && !ui.settings.open) {
+  if (e.code === 'Space' && room && !['INPUT', 'BUTTON', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
     e.preventDefault();
     ui.toggle.click();
   }
 });
 
-init();
+// ---------- 시작 ----------
+(async () => {
+  api = await createApi();
+  api.onConnection((ok) => {
+    ui.conn.innerHTML = `<span class="status-dot${ok ? '' : ' off'}"></span>` +
+      (api.kind === 'local' ? '<span class="badge-local">미리보기 모드 · 코드는 piyo</span>' : ok ? '실시간 연결됨' : '연결이 끊겼어요 · 다시 연결하는 중');
+  });
+  api.onClasses((list) => { classes = list; if (!ui.views.list.hidden) renderList(); });
+  addEventListener('hashchange', route);
+  route();
+  setInterval(tick, 250);
+})();

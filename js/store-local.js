@@ -29,12 +29,13 @@ export function createLocalStore(room = 'main') {
     emitP();
   };
   beat();
-  setInterval(beat, 2000);
-  addEventListener('pagehide', () => {
+  const iv = setInterval(beat, 2000);
+  const bye = () => {
     const p = readP(); delete p[clientId];
     try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch {}
     ch.postMessage('presence');
-  });
+  };
+  addEventListener('pagehide', bye);
 
   return {
     kind: 'local',
@@ -50,5 +51,9 @@ export function createLocalStore(room = 'main') {
     },
     onPresence(cb) { presenceListeners.add(cb); emitP(); return () => presenceListeners.delete(cb); },
     setName(name) { myName = name; beat(); },
+    async leave() {
+      clearInterval(iv); removeEventListener('pagehide', bye); bye();
+      listeners.clear(); presenceListeners.clear(); ch.close();
+    },
   };
 }
