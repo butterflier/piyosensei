@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <main class="note" id="note">
@@ -76,6 +76,12 @@
           </div>
         </div>
 
+        <div class="file-card" id="fileCard" hidden>
+          <span class="file-icon" aria-hidden="true">PDF</span>
+          <span class="file-main"><span class="file-name" id="fileName"></span><span class="file-size" id="fileSize"></span></span>
+          <button class="btn" id="fileBtn" type="button">자료 내려받기</button>
+        </div>
+
         <div class="controls">
           <button class="btn primary" id="start" type="button" disabled>시작</button>
           <button class="btn" id="pause" type="button" disabled>일시정지</button>
@@ -116,6 +122,6 @@
     <div><b id="toastTitle"></b><span id="toastText"></span></div>
   </div>
 
-  <script type="module" src="js/app.js?v=10"></script>
+  <script type="module" src="js/app.js?v=11"></script>
 </body>
 </html>

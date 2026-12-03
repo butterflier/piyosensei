@@ -1,9 +1,9 @@
 // 수업 하나(초대코드 하나)의 타이머와 접속자를 Firebase로 공유합니다.
-import { fb } from './firebase.js?v=10';
+import { fb } from './firebase.js?v=11';
 
 export async function createFirebaseStore(classId, code) {
   const f = await fb();
-  const { db, ref, onValue, runTransaction, set, onDisconnect, serverTimestamp } = f;
+  const { db, ref, onValue, runTransaction, set, get, push, onDisconnect, serverTimestamp } = f;
   const base = `rooms/${classId}/${code}`;
   const timerRef = ref(db, `${base}/timer`);
   const presenceRoot = ref(db, `${base}/presence`);
@@ -37,9 +37,26 @@ export async function createFirebaseStore(classId, code) {
       myName = name;
       set(meRef, { name: name || '익명 병아리', at: serverTimestamp() }).catch(() => {});
     },
+    onFile(cb) { const off = onValue(ref(db, `${base}/file`), (s) => cb(s.val()), () => cb(null)); offs.push(off); return off; },
+    // 나눠 저장한 PDF 조각을 모아 Blob으로 만듭니다.
+    async downloadFile(meta) {
+      const parts = [];
+      for (let i = 0; i < meta.chunks; i++) parts.push((await get(ref(db, `${base}/chunks/${i}`))).val() || '');
+      return b64ToBlob(parts.join(''), meta.type || 'application/pdf');
+    },
+    async recordDownload(name) {
+      try { await set(push(ref(db, `${base}/downloads`)), { name: name || '익명', at: serverTimestamp() }); } catch {}
+    },
     async leave() {
       offs.forEach((o) => o());
       try { await set(meRef, null); } catch {}
     },
   };
+}
+
+export function b64ToBlob(b64, type) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
 }

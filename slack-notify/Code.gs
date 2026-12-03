@@ -56,3 +56,24 @@ function testSlack() {
   const url = PropertiesService.getScriptProperties().getProperty('SLACK_WEBHOOK_URL');
   UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ text: '삐요센세 알림 연결 테스트예요 :hatching_chick:' }) });
 }
+
+/**
+ * 종료일이 지난 수업의 PDF를 DB에서 지웁니다(다운로드 기록은 남김).
+ * 트리거(시계 모양) > 트리거 추가 > cleanupExpiredFiles, 시간 기반, 매일 한 번 으로 등록해 두세요.
+ * 프로젝트 주인(Firebase 소유자) 권한으로 DB에 접근하므로 appsscript.json에 Firebase 권한이 있어야 합니다.
+ */
+function cleanupExpiredFiles() {
+  const token = ScriptApp.getOAuthToken();
+  const opt = { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token } };
+  const classes = JSON.parse(UrlFetchApp.fetch(`${DB}/classes.json`, opt).getContentText() || 'null') || {};
+  const codes = JSON.parse(UrlFetchApp.fetch(`${DB}/adminCodes.json`, opt).getContentText() || 'null') || {};
+  const now = Date.now();
+  Object.keys(classes).forEach((id) => {
+    const c = classes[id];
+    const code = codes[id];
+    if (!code || !(c.endAt < now)) return;
+    const base = `${DB}/rooms/${id}/${encodeURIComponent(code)}`;
+    UrlFetchApp.fetch(`${base}/file.json`, Object.assign({ method: 'delete' }, opt));
+    UrlFetchApp.fetch(`${base}/chunks.json`, Object.assign({ method: 'delete' }, opt));
+  });
+}

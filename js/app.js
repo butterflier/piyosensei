@@ -1,7 +1,7 @@
-import * as T from './timer.js?v=10';
-import { createApi } from './api.js?v=10';
-import { classStatus, fmtDate, cleanCode } from './firebase.js?v=10';
-import { notifyUrl } from './config.js?v=10';
+import * as T from './timer.js?v=11';
+import { createApi } from './api.js?v=11';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=11';
+import { notifyUrl } from './config.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -12,6 +12,7 @@ const ui = {
   closedTitle: $('closedTitle'), closedMsg: $('closedMsg'), closedPiyo: $('closedPiyo'),
   stage: $('stage'), time: $('time'), bar: $('bar'), modeLabel: $('modeLabel'), round: $('round'),
   bubble: $('bubble'), piyo: $('piyoImg'), start: $('start'), pause: $('pause'), complete: $('complete'),
+  fileCard: $('fileCard'), fileName: $('fileName'), fileSize: $('fileSize'), fileBtn: $('fileBtn'),
   people: $('people'), name: $('name'), sound: $('sound'), last: $('last'),
   toast: $('toast'), toastImg: $('toastImg'), toastTitle: $('toastTitle'), toastText: $('toastText'),
 };
@@ -99,7 +100,7 @@ function renderList() {
     return `<li><button type="button" class="class-item${st === 'open' ? '' : ' is-closed'}" data-id="${esc(c.id)}">
       <span class="class-num">${i + 1}</span>
       <span class="class-main"><span class="class-name">${esc(c.title)}</span>
-      <span class="class-dates">${esc(periodText(c))} · ${c.minutes}분 타이머</span></span>
+      <span class="class-dates">${c.type === 'homework' ? '숙제' : '온라인'} · ${esc(periodText(c))} · ${c.minutes}분 타이머</span></span>
       <span class="badge ${st}">${label[st]}</span></button></li>`;
   }).join('');
   if (html !== lastListHtml) { lastListHtml = html; ui.classList.innerHTML = html; }
@@ -149,6 +150,16 @@ async function enterRoom(c, code) {
     const chips = names.slice(0, 12).map((n) => `<span class="chip">${esc(n)}</span>`).join('');
     const more = names.length > 12 ? `<span>외 ${names.length - 12}명</span>` : '';
     ui.people.innerHTML = `<strong>${names.length}명</strong>이 함께 보는 중 ${chips}${more}`;
+  });
+  ui.fileCard.hidden = true;
+  if (c.type !== 'homework') store.onFile((meta) => {
+    if (!room || room.store !== store) return;
+    room.file = meta && meta.chunks ? meta : null;
+    ui.fileCard.hidden = !room.file;
+    if (room.file) {
+      ui.fileName.textContent = room.file.name;
+      ui.fileSize.textContent = fmtSize(room.file.size);
+    }
   });
   let prevDone = null;
   store.subscribe((raw) => {
@@ -273,6 +284,36 @@ function chime() {
     });
   } catch {}
 }
+
+// ---------- 수업 자료(PDF) ----------
+function fmtSize(n) {
+  if (!n) return '';
+  return n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`;
+}
+ui.fileBtn.addEventListener('click', async () => {
+  const r = room;
+  if (!r?.file) return;
+  ui.fileBtn.disabled = true;
+  ui.fileBtn.textContent = '내려받는 중…';
+  try {
+    const blob = await r.store.downloadFile(r.file);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = r.file.name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    r.store.recordDownload(me()); // 선생님이 누가 받았는지 볼 수 있게 기록
+    ui.fileBtn.textContent = '다시 내려받기';
+  } catch (e) {
+    console.error(e);
+    ui.fileBtn.textContent = '실패했어요 · 다시 시도';
+  } finally {
+    ui.fileBtn.disabled = false;
+  }
+});
 
 // ---------- 이름 팝업 ----------
 const nameDialog = $('nameDialog');

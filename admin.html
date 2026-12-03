@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <main class="note">
@@ -45,16 +45,27 @@
           <h2 id="formTitle">새 수업 만들기</h2>
           <label>수업 이름 <input name="title" maxlength="40" required placeholder="예: EJU 종합과목 3반"></label>
           <label>초대코드 <input name="code" maxlength="32" required placeholder="학생에게 알려 줄 코드"></label>
+          <fieldset class="type-pick">
+            <legend>수업 종류</legend>
+            <label><input type="radio" name="type" value="online" checked> 온라인</label>
+            <label><input type="radio" name="type" value="homework"> 숙제</label>
+          </fieldset>
+          <div id="fileRow" class="file-row">
+            <label>수업 자료 PDF (최대 20MB) <input type="file" name="file" accept="application/pdf,.pdf"></label>
+            <p class="hint" id="fileNow"></p>
+            <label class="inline" id="removeFileLabel" hidden><input type="checkbox" name="removeFile"> 지금 올려 둔 파일 지우기</label>
+          </div>
           <div class="two">
             <label>공개 시작일 <input type="date" name="startDate" required></label>
             <label>공개 종료일 <input type="date" name="endDate" required></label>
           </div>
-          <p class="hint">시작일 00:00부터 종료일 23:59까지(한국 시간) 공개돼요.</p>
+          <p class="hint">시작일 00:00부터 종료일 23:59까지(한국 시간) 공개돼요. 종료일이 지나면 올린 파일은 학생이 받을 수 없고 자동으로 지워져요.</p>
           <div class="two">
             <label>타이머 시간(분) <input type="number" name="minutes" min="1" max="600" required value="50"></label>
             <label>목록 순서 <input type="number" name="order" min="0" max="999" value="1"></label>
           </div>
           <p class="error" id="formError" role="alert"></p>
+          <p class="hint" id="progress" aria-live="polite"></p>
           <div class="gate-row">
             <button class="btn" type="button" id="cancelEdit" hidden>새 수업으로</button>
             <button class="btn primary" type="submit" id="save">저장</button>
@@ -65,6 +76,6 @@
       <div class="footer"><span id="conn"></span><span></span></div>
     </div>
   </main>
-  <script type="module" src="js/admin.js?v=10"></script>
+  <script type="module" src="js/admin.js?v=11"></script>
 </body>
 </html>

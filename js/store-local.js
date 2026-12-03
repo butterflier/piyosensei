@@ -52,6 +52,12 @@ export function createLocalStore(room = 'main') {
     },
     onPresence(cb) { presenceListeners.add(cb); emitP(); return () => presenceListeners.delete(cb); },
     setName(name) { myName = name; beat(); },
+    onFile(cb) { cb(room.startsWith('demo/') ? { name: '미리보기 자료.pdf', size: 1234, type: 'application/pdf', chunks: 1 } : null); return () => {}; },
+    async downloadFile() { return new Blob(['%PDF-1.4 미리보기'], { type: 'application/pdf' }); },
+    async recordDownload(name) {
+      const k = `piyo-downloads:${room}`;
+      try { const l = JSON.parse(localStorage.getItem(k) || '[]'); l.push({ name, at: Date.now() }); localStorage.setItem(k, JSON.stringify(l)); } catch {}
+    },
     async leave() {
       clearInterval(iv); removeEventListener('pagehide', bye); bye();
       listeners.clear(); presenceListeners.clear(); ch.close();
