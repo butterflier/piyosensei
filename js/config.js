@@ -12,4 +12,4 @@ export const firebaseConfig = {
 };
 
 // 완료 알림을 Slack으로 보내는 Google Apps Script 웹 앱 주소 (slack-notify/README.md 참고). 비워 두면 알림을 보내지 않습니다.
-export const notifyUrl = '';
+export const notifyUrl = 'https://script.google.com/macros/s/AKfycbwIIyiQDv5RLpcJ70RZmNMgDQrNodYLsptatlWwvOAH2F1wwgXbNsCynefpYJpzfFQd/exec';
