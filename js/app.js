@@ -1,7 +1,7 @@
-import * as T from './timer.js?v=8';
-import { createApi } from './api.js?v=8';
-import { classStatus, fmtDate, cleanCode } from './firebase.js?v=8';
-import { notifyUrl } from './config.js?v=8';
+import * as T from './timer.js?v=9';
+import { createApi } from './api.js?v=9';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=9';
+import { notifyUrl } from './config.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -144,6 +144,7 @@ async function enterRoom(c, code) {
   lastMood = '';
   show('timer');
   store.setName(ui.name.value.trim());
+  askName();
   store.onPresence((names) => {
     const chips = names.slice(0, 12).map((n) => `<span class="chip">${esc(n)}</span>`).join('');
     const more = names.length > 12 ? `<span>외 ${names.length - 12}명</span>` : '';
@@ -161,6 +162,7 @@ async function enterRoom(c, code) {
 }
 
 function leaveRoom() {
+  if (document.getElementById('nameDialog')?.open) document.getElementById('nameDialog').close();
   if (!room) return;
   room.store.leave();
   room = null;
@@ -271,6 +273,24 @@ function chime() {
     });
   } catch {}
 }
+
+// ---------- 이름 팝업 ----------
+const nameDialog = $('nameDialog');
+const nameDialogInput = $('nameDialogInput');
+function askName() {
+  nameDialogInput.value = ui.name.value.trim();
+  if (!nameDialog.open) nameDialog.showModal();
+  nameDialogInput.focus();
+  nameDialogInput.select();
+}
+nameDialog.addEventListener('cancel', (e) => e.preventDefault()); // 이름 없이 닫지 못하게
+$('nameForm').addEventListener('submit', (e) => {
+  const n = nameDialogInput.value.trim();
+  if (!n) { e.preventDefault(); nameDialogInput.value = ''; nameDialogInput.focus(); return; }
+  ui.name.value = n;
+  pref.set('name', n);
+  room?.store.setName(n);
+});
 
 // ---------- 버튼 ----------
 ui.start.addEventListener('click', () => act(T.start));

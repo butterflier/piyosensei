@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <main class="note" id="note">
@@ -101,11 +101,21 @@
     </div>
   </main>
 
+  <dialog id="nameDialog" aria-labelledby="nameDialogTitle">
+    <form method="dialog" id="nameForm" class="name-form">
+      <img src="assets/img/piyo-smile.webp" alt="" class="name-piyo">
+      <h2 id="nameDialogTitle">이름을 알려 주세요</h2>
+      <p>완료하면 선생님께 이 이름으로 알림이 가요.</p>
+      <input id="nameDialogInput" maxlength="12" required placeholder="예: 김삐요" autocomplete="name">
+      <button class="btn primary" type="submit">입장하기</button>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite">
     <img id="toastImg" src="assets/img/ringo-veryverygoodgood.webp" alt="">
     <div><b id="toastTitle"></b><span id="toastText"></span></div>
   </div>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>

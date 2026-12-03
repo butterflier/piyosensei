@@ -4,7 +4,7 @@ export const DEFAULT_MINUTES = 50;
 
 export function initialState(minutes = DEFAULT_MINUTES) {
   const d = minutes * 60 * 1000;
-  return { running: false, done: false, endAt: null, remaining: d, duration: d, lastAction: null };
+  return { running: false, done: false, endAt: null, remaining: d, duration: d, startedAt: null, lastAction: null };
 }
 
 // minutes: 수업에 설정된 시간(분). 설정이 바뀌면 멈춰 있는 타이머는 새 시간으로 맞춥니다.
@@ -31,8 +31,10 @@ const act = (type, by, at) => ({ type, by: by || '익명 병아리', at });
 
 export function start(s, now, by) {
   if (s.running) return undefined;
+  const fresh = s.done || s.remaining <= 0 || s.remaining >= s.duration || typeof s.startedAt !== 'number';
   const left = !s.done && s.remaining > 0 ? s.remaining : s.duration;
-  return { ...s, running: true, done: false, endAt: now + left, remaining: left, lastAction: act(s.done ? 'restart' : 'start', by, now) };
+  // startedAt: 이번 회차를 처음 시작한 시각 (일시정지 후 이어서 시작해도 유지)
+  return { ...s, running: true, done: false, endAt: now + left, remaining: left, startedAt: fresh ? now : s.startedAt, lastAction: act(s.done ? 'restart' : 'start', by, now) };
 }
 
 export function pause(s, now, by) {

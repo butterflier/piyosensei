@@ -27,8 +27,10 @@ function doPost(e) {
     props.setProperty(key, String(a.at));
 
     const cls = getJson(`${DB}/classes/${classId}.json`) || {};
-    const when = Utilities.formatDate(new Date(a.at), 'Asia/Seoul', 'M월 d일 HH:mm');
-    const text = `:white_check_mark: *${cls.title || '수업'}* 타이머 완료\n${a.by || '익명 병아리'}님이 ${when}에 완료를 눌렀어요.`;
+    const hm = (t) => Utilities.formatDate(new Date(t), 'Asia/Seoul', 'HH:mm');
+    const started = typeof timer.startedAt === 'number' ? hm(timer.startedAt) : '?';
+    // 예: 김삐요 학생, 14:00 ~ 14:50, 추오 소논문 상종정 261204 완료
+    const text = `${a.by || '익명'} 학생, ${started} ~ ${hm(a.at)}, ${cls.title || '수업'} 완료`;
 
     const url = props.getProperty('SLACK_WEBHOOK_URL');
     if (!url) return out('no webhook');
