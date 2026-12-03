@@ -1,6 +1,7 @@
 import * as T from './timer.js';
 import { createApi } from './api.js';
 import { classStatus, fmtDate, cleanCode } from './firebase.js';
+import { notifyUrl } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -10,7 +11,7 @@ const ui = {
   codeForm: $('codeForm'), codeInput: $('codeInput'), codeError: $('codeError'), codeClass: $('codeClass'), codeDates: $('codeDates'), codeSubmit: $('codeSubmit'),
   closedTitle: $('closedTitle'), closedMsg: $('closedMsg'), closedPiyo: $('closedPiyo'),
   stage: $('stage'), time: $('time'), bar: $('bar'), modeLabel: $('modeLabel'), round: $('round'),
-  bubble: $('bubble'), piyo: $('piyoImg'), toggle: $('toggle'), complete: $('complete'),
+  bubble: $('bubble'), piyo: $('piyoImg'), start: $('start'), pause: $('pause'), complete: $('complete'),
   people: $('people'), name: $('name'), sound: $('sound'), last: $('last'),
   toast: $('toast'), toastImg: $('toastImg'), toastTitle: $('toastTitle'), toastText: $('toastText'),
 };
@@ -137,10 +138,10 @@ ui.codeForm.addEventListener('submit', async (e) => {
 // ---------- 타이머 방 ----------
 async function enterRoom(c, code) {
   const store = await api.store(c.id, code);
-  room = { store, classId: c.id };
+  room = { store, classId: c.id, code: cleanCode(code) };
   loaded = false;
   state = T.normalize(null, c.minutes);
-  [ui.toggle, ui.complete].forEach((b) => (b.disabled = true));
+  [ui.start, ui.pause, ui.complete].forEach((b) => (b.disabled = true));
   lastMood = '';
   show('timer');
   store.setName(ui.name.value.trim());
@@ -155,7 +156,7 @@ async function enterRoom(c, code) {
     state = T.normalize(raw, current?.minutes);
     if (loaded && prevDone === false && state.done) celebrate();
     prevDone = state.done;
-    if (!loaded) { loaded = true; [ui.toggle, ui.complete].forEach((b) => (b.disabled = false)); }
+    loaded = true;
     render();
   });
 }
@@ -212,7 +213,9 @@ function render() {
   ui.modeLabel.textContent = state.done ? '완료' : state.running ? '집중 중' : fresh ? '준비' : '일시정지';
   ui.stage.classList.toggle('is-break', state.done);
   ui.round.textContent = `${current?.minutes ?? ''}분 타이머`;
-  ui.toggle.textContent = state.running ? '일시정지' : state.done ? '다시 시작' : fresh ? '시작' : '이어서 시작';
+  ui.start.textContent = state.done ? '다시 시작' : fresh || state.running ? '시작' : '이어서 시작';
+  ui.start.disabled = !loaded || state.running;
+  ui.pause.disabled = !loaded || !state.running;
   ui.complete.disabled = !loaded || state.done;
   document.title = `${text} · ${current?.title || '삐요센세'}`;
 
@@ -271,8 +274,19 @@ function chime() {
 }
 
 // ---------- 버튼 ----------
-ui.toggle.addEventListener('click', () => act((s, now, by) => (s.running ? T.pause(s, now, by) : T.start(s, now, by))));
-ui.complete.addEventListener('click', () => act(T.complete));
+ui.start.addEventListener('click', () => act(T.start));
+ui.pause.addEventListener('click', () => act(T.pause));
+ui.complete.addEventListener('click', async () => {
+  const r = room;
+  const committed = await act(T.complete);
+  if (committed && r && current) notifyComplete(current.id, r.code);
+});
+
+// 완료 알림: Slack 웹훅 주소는 Apps Script 쪽에만 있고, 여기서는 수업과 코드만 보냅니다.
+function notifyComplete(classId, code) {
+  if (!notifyUrl || api.kind !== 'firebase') return;
+  fetch(notifyUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ classId, code }) }).catch(() => {});
+}
 
 let nameTimer;
 ui.name.value = pref.get('name', '');
@@ -299,7 +313,7 @@ renderSound();
 document.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && room && !['INPUT', 'BUTTON', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
     e.preventDefault();
-    ui.toggle.click();
+    (state.running ? ui.pause : ui.start).click();
   }
 });
 

@@ -26,7 +26,7 @@ export async function createFirebaseStore(classId, code) {
     subscribe(cb) { const off = onValue(timerRef, (s) => cb(s.val())); offs.push(off); return off; },
     onConnection(cb) { const off = onValue(ref(db, '.info/connected'), (s) => cb(s.val() === true)); offs.push(off); return off; },
     async transact(fn) {
-      try { await runTransaction(timerRef, (cur) => fn(cur)); } catch (e) { console.warn('타이머 저장 실패', e.message); }
+      try { return (await runTransaction(timerRef, (cur) => fn(cur))).committed; } catch (e) { console.warn('타이머 저장 실패', e.message); return false; }
     },
     onPresence(cb) {
       const off = onValue(presenceRoot, (s) => cb(Object.values(s.val() || {}).map((p) => p.name || '익명 병아리')));

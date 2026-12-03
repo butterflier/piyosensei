@@ -44,10 +44,11 @@ export function createLocalStore(room = 'main') {
     onConnection(cb) { cb(true); return () => {}; },
     async transact(fn) {
       const next = fn(read());
-      if (next === undefined) return;
+      if (next === undefined) return false;
       try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
       ch.postMessage('timer');
       emit();
+      return true;
     },
     onPresence(cb) { presenceListeners.add(cb); emitP(); return () => presenceListeners.delete(cb); },
     setName(name) { myName = name; beat(); },
