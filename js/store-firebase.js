@@ -1,5 +1,5 @@
 // 수업 하나(초대코드 하나)의 타이머와 접속자를 Firebase로 공유합니다.
-import { fb } from './firebase.js?v=5';
+import { fb } from './firebase.js?v=6';
 
 export async function createFirebaseStore(classId, code) {
   const f = await fb();

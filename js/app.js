@@ -1,7 +1,7 @@
-import * as T from './timer.js?v=5';
-import { createApi } from './api.js?v=5';
-import { classStatus, fmtDate, cleanCode } from './firebase.js?v=5';
-import { notifyUrl } from './config.js?v=5';
+import * as T from './timer.js?v=6';
+import { createApi } from './api.js?v=6';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=6';
+import { notifyUrl } from './config.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
