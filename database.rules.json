@@ -46,6 +46,24 @@
               ".write": "!data.exists() && root.child('rooms').child($classId).child($code).child('key').val() === true && now >= root.child('classes').child($classId).child('startAt').val() && now <= root.child('classes').child($classId).child('endAt').val()",
               ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('at').isNumber()"
             }
+          },
+          "finished": {
+            "$pid": {
+              ".write": "$pid.length >= 8 && $pid.length <= 20 && root.child('classes').child($classId).child('type').val() === 'homework' && root.child('rooms').child($classId).child($code).child('key').val() === true && now >= root.child('classes').child($classId).child('startAt').val() && now <= root.child('classes').child($classId).child('endAt').val() + 86400000",
+              ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('at').isNumber()"
+            }
+          }
+        }
+      }
+    },
+    "homework": {
+      "$classId": {
+        ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        "$pid": {
+          "$run": {
+            ".write": "!data.exists() && $pid.length >= 8 && $pid.length <= 20 && newData.child('code').isString() && root.child('classes').child($classId).child('type').val() === 'homework' && root.child('rooms').child($classId).child(newData.child('code').val()).child('key').val() === true && now >= root.child('classes').child($classId).child('startAt').val() && now <= root.child('classes').child($classId).child('endAt').val() + 86400000",
+            ".validate": "newData.hasChildren(['name', 'startedAt', 'endedAt', 'pauses', 'full']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('startedAt').isNumber() && newData.child('endedAt').isNumber() && newData.child('pauses').isNumber() && newData.child('full').isBoolean()"
           }
         }
       }

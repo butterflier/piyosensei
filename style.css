@@ -475,3 +475,12 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
 .type-tag { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-right: 6px; color: var(--sub); }
 
 .mode-tag { margin-top: 4px; font-size: 13px; color: var(--accent); }
+
+.finished-card[hidden] { display: none; }
+.finished-card { margin-top: 14px; padding: 12px 16px; background: var(--card); border: 1.5px dashed var(--break); border-radius: 14px; font-size: 14px; color: var(--sub); display: flex; flex-direction: column; gap: 8px; }
+.finished-card b { color: var(--ink); font-family: var(--title); font-weight: normal; font-size: 16px; }
+.hw-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.hw-table th, .hw-table td { text-align: left; padding: 4px 6px; border-bottom: 1px dashed var(--line); }
+.hw-table th { color: var(--sub); font-weight: 500; }
+.hw-full { color: #4f8a5b; font-weight: 700; }
+.hw-part { color: var(--accent); }

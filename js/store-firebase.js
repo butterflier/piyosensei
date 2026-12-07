@@ -1,5 +1,5 @@
 // 수업 하나(초대코드 하나)의 타이머와 접속자를 Firebase로 공유합니다.
-import { fb } from './firebase.js?v=12';
+import { fb } from './firebase.js?v=13';
 
 // personal: 숙제 수업이면 학생(브라우저)마다 따로 쓰는 타이머 id. 없으면 수업 전체가 같은 타이머를 씁니다.
 export async function createFirebaseStore(classId, code, personal) {
@@ -44,6 +44,18 @@ export async function createFirebaseStore(classId, code, personal) {
       const parts = [];
       for (let i = 0; i < meta.chunks; i++) parts.push((await get(ref(db, `${base}/chunks/${i}`))).val() || '');
       return b64ToBlob(parts.join(''), meta.type || 'application/pdf');
+    },
+    // 숙제 기록: 상세(선생님만 읽음)는 homework/, 끝까지 마친 사실만 finished/ (같은 수업 학생도 읽음)
+    async recordHomework(pid, rec) {
+      try {
+        await set(ref(db, `homework/${classId}/${pid}/${rec.startedAt}`), { ...rec, code });
+        if (rec.full) await set(ref(db, `${base}/finished/${pid}`), { name: rec.name, at: rec.endedAt });
+      } catch (e) { console.warn('숙제 기록 실패', e.message); }
+    },
+    onFinished(cb) {
+      const off = onValue(ref(db, `${base}/finished`), (s) => cb(Object.values(s.val() || {})), () => cb([]));
+      offs.push(off);
+      return off;
     },
     async recordDownload(name) {
       try { await set(push(ref(db, `${base}/downloads`)), { name: name || '익명', at: serverTimestamp() }); } catch {}

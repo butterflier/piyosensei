@@ -54,6 +54,15 @@ export function createLocalStore(room = 'main') {
     setName(name) { myName = name; beat(); },
     onFile(cb) { cb(room.startsWith('demo/') ? { name: '미리보기 자료.pdf', size: 1234, type: 'application/pdf', chunks: 1 } : null); return () => {}; },
     async downloadFile() { return new Blob(['%PDF-1.4 미리보기'], { type: 'application/pdf' }); },
+    async recordHomework(pid, rec) {
+      const k = `piyo-finished:${room.split('/p/')[0]}`;
+      try { localStorage.setItem(`piyo-hw:${room}:${rec.startedAt}`, JSON.stringify(rec)); if (rec.full) { const m = JSON.parse(localStorage.getItem(k) || '{}'); m[pid] = { name: rec.name, at: rec.endedAt }; localStorage.setItem(k, JSON.stringify(m)); ch.postMessage('timer'); emit(); } } catch {}
+    },
+    onFinished(cb) {
+      const k = `piyo-finished:${room.split('/p/')[0]}`;
+      const f = () => { try { cb(Object.values(JSON.parse(localStorage.getItem(k) || '{}'))); } catch { cb([]); } };
+      listeners.add(f); f(); return () => listeners.delete(f);
+    },
     async recordDownload(name) {
       const k = `piyo-downloads:${room}`;
       try { const l = JSON.parse(localStorage.getItem(k) || '[]'); l.push({ name, at: Date.now() }); localStorage.setItem(k, JSON.stringify(l)); } catch {}

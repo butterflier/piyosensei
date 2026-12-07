@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <main class="note" id="note">
@@ -83,6 +83,11 @@
           <button class="btn" id="fileBtn" type="button">자료 내려받기</button>
         </div>
 
+        <div class="finished-card" id="finishedCard" hidden>
+          <b>숙제를 끝까지 마친 친구</b>
+          <div class="people" id="finishedList"></div>
+        </div>
+
         <div class="controls">
           <button class="btn primary" id="start" type="button" disabled>시작</button>
           <button class="btn" id="pause" type="button" disabled>일시정지</button>
@@ -123,6 +128,6 @@
     <div><b id="toastTitle"></b><span id="toastText"></span></div>
   </div>
 
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>

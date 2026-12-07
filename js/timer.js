@@ -34,23 +34,25 @@ export function start(s, now, by) {
   const fresh = s.done || s.remaining <= 0 || s.remaining >= s.duration || typeof s.startedAt !== 'number';
   const left = !s.done && s.remaining > 0 ? s.remaining : s.duration;
   // startedAt: 이번 회차를 처음 시작한 시각 (일시정지 후 이어서 시작해도 유지)
-  return { ...s, running: true, done: false, endAt: now + left, remaining: left, startedAt: fresh ? now : s.startedAt, lastAction: act(s.done ? 'restart' : 'start', by, now) };
+  return { ...s, running: true, done: false, endAt: now + left, remaining: left, startedAt: fresh ? now : s.startedAt, pauses: fresh ? 0 : (s.pauses || 0), full: false, completedAt: null, lastAction: act(s.done ? 'restart' : 'start', by, now) };
 }
 
 export function pause(s, now, by) {
   if (!s.running) return undefined;
-  return { ...s, running: false, endAt: null, remaining: Math.max(0, s.endAt - now), lastAction: act('pause', by, now) };
+  return { ...s, running: false, endAt: null, remaining: Math.max(0, s.endAt - now), pauses: (s.pauses || 0) + 1, lastAction: act('pause', by, now) };
 }
 
 export function complete(s, now, by) {
   if (s.done) return undefined;
-  return { ...s, running: false, done: true, endAt: null, remaining: 0, lastAction: act('complete', by, now) };
+  // full: 정해진 시간을 끝까지 채웠는지 (1초 이내 남았으면 끝까지 한 것으로 봄)
+  const left = s.running ? s.endAt - now : s.remaining;
+  return { ...s, running: false, done: true, endAt: null, remaining: 0, full: left <= 1000 && typeof s.startedAt === 'number', completedAt: now, lastAction: act('complete', by, now) };
 }
 
 // 시간이 다 되면 자동으로 완료
 export function catchUp(s, now) {
   if (!s.running || s.endAt > now) return undefined;
-  return { ...s, running: false, done: true, endAt: null, remaining: 0, lastAction: act('auto', '삐요센세', s.endAt) };
+  return { ...s, running: false, done: true, endAt: null, remaining: 0, full: true, completedAt: s.endAt, lastAction: act('auto', '삐요센세', s.endAt) };
 }
 
 export function fmt(ms) {

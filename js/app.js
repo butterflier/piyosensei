@@ -1,7 +1,7 @@
-import * as T from './timer.js?v=12';
-import { createApi } from './api.js?v=12';
-import { classStatus, fmtDate, cleanCode } from './firebase.js?v=12';
-import { notifyUrl } from './config.js?v=12';
+import * as T from './timer.js?v=13';
+import { createApi } from './api.js?v=13';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=13';
+import { notifyUrl } from './config.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -13,7 +13,7 @@ const ui = {
   stage: $('stage'), time: $('time'), bar: $('bar'), modeLabel: $('modeLabel'), round: $('round'),
   bubble: $('bubble'), piyo: $('piyoImg'), start: $('start'), pause: $('pause'), complete: $('complete'),
   fileCard: $('fileCard'), fileName: $('fileName'), fileSize: $('fileSize'), fileBtn: $('fileBtn'),
-  modeTag: $('modeTag'), people: $('people'), name: $('name'), sound: $('sound'), last: $('last'),
+  modeTag: $('modeTag'), finishedCard: $('finishedCard'), finishedList: $('finishedList'), people: $('people'), name: $('name'), sound: $('sound'), last: $('last'),
   toast: $('toast'), toastImg: $('toastImg'), toastTitle: $('toastTitle'), toastText: $('toastText'),
 };
 
@@ -164,11 +164,25 @@ async function enterRoom(c, code) {
       ui.fileSize.textContent = fmtSize(room.file.size);
     }
   });
+  ui.finishedCard.hidden = !personal;
+  if (personal) store.onFinished((list) => {
+    if (!room || room.store !== store) return;
+    const chips = list.sort((a, b) => a.at - b.at).map((p) => `<span class="chip">${esc(p.name)} · ${esc(clock(p.at))}</span>`).join('');
+    ui.finishedList.innerHTML = chips || '<span>아직 아무도 없어요. 첫 번째가 되어 볼까요?</span>';
+  });
   let prevDone = null;
   store.subscribe((raw) => {
     if (!room || room.store !== store) return;
     state = T.normalize(raw, current?.minutes);
-    if (loaded && prevDone === false && state.done) celebrate();
+    if (loaded && prevDone === false && state.done) {
+      celebrate();
+      if (personal && typeof state.startedAt === 'number') {
+        store.recordHomework(personal, {
+          name: me(), startedAt: state.startedAt, endedAt: state.completedAt || store.now(),
+          pauses: state.pauses || 0, full: state.full === true, minutes: c.minutes,
+        });
+      }
+    }
     prevDone = state.done;
     loaded = true;
     render();
@@ -287,6 +301,8 @@ function chime() {
     });
   } catch {}
 }
+
+const clock = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; }; // 한국 시간
 
 // 이 브라우저의 학생 id (개별 타이머용, 한 번 만들면 계속 씀)
 function personalId() {

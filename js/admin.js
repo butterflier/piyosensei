@@ -1,4 +1,4 @@
-import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=12';
+import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,11 +64,13 @@ function watchRooms() {
   }
   for (const [id, code] of Object.entries(codes)) {
     if (roomOffs[id]) continue;
-    rooms[id] = { file: null, downloads: {} };
+    rooms[id] = { file: null, downloads: {}, hw: {}, personal: {} };
     const base = `rooms/${id}/${code}`;
     roomOffs[id] = { code, fns: [
       onValue(ref(db, `${base}/file`), (s) => { rooms[id].file = s.val(); renderList(); cleanupExpired(); }),
       onValue(ref(db, `${base}/downloads`), (s) => { rooms[id].downloads = s.val() || {}; renderList(); }),
+      onValue(ref(db, `homework/${id}`), (s) => { rooms[id].hw = s.val() || {}; renderList(); }),
+      onValue(ref(db, `${base}/personal`), (s) => { rooms[id].personal = s.val() || {}; renderList(); }),
     ] };
   }
 }
@@ -88,9 +90,31 @@ async function cleanupExpired() {
   }
 }
 
-const hm = (t) => new Date(t).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const hm = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; }; // 한국 시간
+// 숙제 수업: 학생별 시작·종료 시각, 일시정지 횟수, 끝까지 했는지
+function homeworkHtml(id) {
+  const r = rooms[id] || {};
+  const rows = [];
+  for (const runs of Object.values(r.hw || {})) {
+    for (const x of Object.values(runs || {})) rows.push({ ...x, state: x.full ? 'full' : 'part' });
+  }
+  // 아직 진행 중이거나 멈춰 있는 학생
+  for (const p of Object.values(r.personal || {})) {
+    const t = p?.timer;
+    if (!t || t.done || typeof t.startedAt !== 'number') continue;
+    rows.push({ name: t.lastAction?.by || '?', startedAt: t.startedAt, endedAt: null, pauses: t.pauses || 0, state: t.running ? 'run' : 'pause' });
+  }
+  rows.sort((a, b) => b.startedAt - a.startedAt);
+  const done = new Set(rows.filter((x) => x.state === 'full').map((x) => x.name));
+  const label = { full: '<span class="hw-full">끝까지 완료</span>', part: '<span class="hw-part">중간에 완료</span>', run: '진행 중', pause: '일시정지 중' };
+  const body = rows.length ? `<table class="hw-table"><thead><tr><th>학생</th><th>켠 시간</th><th>마친 시간</th><th>일시정지</th><th>결과</th></tr></thead><tbody>${
+    rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(hm(x.startedAt))}</td><td>${x.endedAt ? esc(hm(x.endedAt)) : '-'}</td><td>${x.pauses}번</td><td>${label[x.state]}</td></tr>`).join('')
+  }</tbody></table>` : '아직 숙제 기록이 없어요';
+  return `<div class="dl">숙제 끝까지 마친 학생 <b>${done.size}명</b>${body}</div>`;
+}
+
 function downloadsHtml(id, c) {
-  if (c.type === 'homework') return '';
+  if (c.type === 'homework') return homeworkHtml(id);
   const r = rooms[id] || {};
   const byName = {};
   for (const d of Object.values(r.downloads || {})) {
@@ -138,7 +162,7 @@ $('adminList').addEventListener('click', async (e) => {
   if (b.dataset.del) {
     const id = b.dataset.del;
     if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = '한 번 더 누르면 삭제'; return; }
-    await update(ref(db), { [`classes/${id}`]: null, [`adminCodes/${id}`]: null, [`rooms/${id}`]: null });
+    await update(ref(db), { [`classes/${id}`]: null, [`adminCodes/${id}`]: null, [`rooms/${id}`]: null, [`homework/${id}`]: null });
     if (editing === id) stopEdit();
   }
 });

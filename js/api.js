@@ -1,7 +1,7 @@
 // 수업 목록, 초대코드 확인, 타이머 저장소를 한곳에서 제공합니다.
 // Firebase 설정이 없으면 이 브라우저 안에서만 도는 미리보기 데이터로 동작합니다.
-import { fb, cleanCode } from './firebase.js?v=12';
-import { createLocalStore } from './store-local.js?v=12';
+import { fb, cleanCode } from './firebase.js?v=13';
+import { createLocalStore } from './store-local.js?v=13';
 
 export async function createApi() {
   const f = await fb().catch((e) => { console.error(e); return null; });
@@ -29,7 +29,7 @@ function firebaseApi(f) {
       try { return (await get(ref(db, `rooms/${classId}/${c}/key`))).val() === true; } catch { return false; }
     },
     async store(classId, code, personal) {
-      const { createFirebaseStore } = await import('./store-firebase.js?v=12');
+      const { createFirebaseStore } = await import('./store-firebase.js?v=13');
       return createFirebaseStore(classId, cleanCode(code), personal);
     },
     onConnection(cb) { return onValue(ref(db, '.info/connected'), (s) => cb(s.val() === true)); },
