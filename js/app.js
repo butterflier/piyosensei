@@ -1,7 +1,7 @@
-import * as T from './timer.js?v=11';
-import { createApi } from './api.js?v=11';
-import { classStatus, fmtDate, cleanCode } from './firebase.js?v=11';
-import { notifyUrl } from './config.js?v=11';
+import * as T from './timer.js?v=12';
+import { createApi } from './api.js?v=12';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=12';
+import { notifyUrl } from './config.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -13,7 +13,7 @@ const ui = {
   stage: $('stage'), time: $('time'), bar: $('bar'), modeLabel: $('modeLabel'), round: $('round'),
   bubble: $('bubble'), piyo: $('piyoImg'), start: $('start'), pause: $('pause'), complete: $('complete'),
   fileCard: $('fileCard'), fileName: $('fileName'), fileSize: $('fileSize'), fileBtn: $('fileBtn'),
-  people: $('people'), name: $('name'), sound: $('sound'), last: $('last'),
+  modeTag: $('modeTag'), people: $('people'), name: $('name'), sound: $('sound'), last: $('last'),
   toast: $('toast'), toastImg: $('toastImg'), toastTitle: $('toastTitle'), toastText: $('toastText'),
 };
 
@@ -137,8 +137,11 @@ ui.codeForm.addEventListener('submit', async (e) => {
 
 // ---------- 타이머 방 ----------
 async function enterRoom(c, code) {
-  const store = await api.store(c.id, code);
-  room = { store, classId: c.id, code: cleanCode(code) };
+  // 숙제 수업은 학생마다 따로 도는 개별 타이머, 온라인 수업은 모두 같이 보는 공유 타이머
+  const personal = c.type === 'homework' ? personalId() : null;
+  const store = await api.store(c.id, code, personal);
+  room = { store, classId: c.id, code: cleanCode(code), personal };
+  ui.modeTag.textContent = personal ? '숙제 · 나만의 타이머' : '온라인 수업 · 다 같이 보는 타이머';
   loaded = false;
   state = T.normalize(null, c.minutes);
   [ui.start, ui.pause, ui.complete].forEach((b) => (b.disabled = true));
@@ -149,7 +152,7 @@ async function enterRoom(c, code) {
   store.onPresence((names) => {
     const chips = names.slice(0, 12).map((n) => `<span class="chip">${esc(n)}</span>`).join('');
     const more = names.length > 12 ? `<span>외 ${names.length - 12}명</span>` : '';
-    ui.people.innerHTML = `<strong>${names.length}명</strong>이 함께 보는 중 ${chips}${more}`;
+    ui.people.innerHTML = `<strong>${names.length}명</strong>이 ${room?.personal ? '함께 공부하는 중' : '함께 보는 중'} ${chips}${more}`;
   });
   ui.fileCard.hidden = true;
   if (c.type !== 'homework') store.onFile((meta) => {
@@ -285,6 +288,16 @@ function chime() {
   } catch {}
 }
 
+// 이 브라우저의 학생 id (개별 타이머용, 한 번 만들면 계속 씀)
+function personalId() {
+  let id = pref.get('pid', '');
+  if (!/^[a-z0-9]{8,20}$/.test(id)) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12);
+    pref.set('pid', id);
+  }
+  return id;
+}
+
 // ---------- 수업 자료(PDF) ----------
 function fmtSize(n) {
   if (!n) return '';
@@ -339,13 +352,13 @@ ui.pause.addEventListener('click', () => act(T.pause));
 ui.complete.addEventListener('click', async () => {
   const r = room;
   const committed = await act(T.complete);
-  if (committed && r && current) notifyComplete(current.id, r.code);
+  if (committed && r && current) notifyComplete(current.id, r.code, r.personal);
 });
 
 // 완료 알림: Slack 웹훅 주소는 Apps Script 쪽에만 있고, 여기서는 수업과 코드만 보냅니다.
-function notifyComplete(classId, code) {
+function notifyComplete(classId, code, personal) {
   if (!notifyUrl || api.kind !== 'firebase') return;
-  fetch(notifyUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ classId, code }) }).catch(() => {});
+  fetch(notifyUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(personal ? { classId, code, personal } : { classId, code }) }).catch(() => {});
 }
 
 let nameTimer;

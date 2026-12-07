@@ -1,11 +1,12 @@
 // 수업 하나(초대코드 하나)의 타이머와 접속자를 Firebase로 공유합니다.
-import { fb } from './firebase.js?v=11';
+import { fb } from './firebase.js?v=12';
 
-export async function createFirebaseStore(classId, code) {
+// personal: 숙제 수업이면 학생(브라우저)마다 따로 쓰는 타이머 id. 없으면 수업 전체가 같은 타이머를 씁니다.
+export async function createFirebaseStore(classId, code, personal) {
   const f = await fb();
   const { db, ref, onValue, runTransaction, set, get, push, onDisconnect, serverTimestamp } = f;
   const base = `rooms/${classId}/${code}`;
-  const timerRef = ref(db, `${base}/timer`);
+  const timerRef = ref(db, personal ? `${base}/personal/${personal}/timer` : `${base}/timer`);
   const presenceRoot = ref(db, `${base}/presence`);
   const clientId = Math.random().toString(36).slice(2, 10);
   const meRef = ref(db, `${base}/presence/${clientId}`);

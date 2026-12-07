@@ -15,14 +15,18 @@ function doPost(e) {
     const code = String(body.code || '');
     if (!/^[\w-]{1,64}$/.test(classId) || !code || /[.#$\[\]\/]/.test(code) || code.length > 32) return out('bad request');
 
-    const timer = getJson(`${DB}/rooms/${classId}/${encodeURIComponent(code)}/timer.json`);
+    // 숙제 수업은 학생별 개별 타이머(personal), 온라인 수업은 공유 타이머
+    const personal = body.personal ? String(body.personal) : '';
+    if (personal && !/^[a-z0-9]{8,20}$/.test(personal)) return out('bad request');
+    const timerPath = personal ? `personal/${personal}/timer` : 'timer';
+    const timer = getJson(`${DB}/rooms/${classId}/${encodeURIComponent(code)}/${timerPath}.json`);
     const a = timer && timer.lastAction;
     if (!timer || timer.done !== true || !a || a.type !== 'complete') return out('not completed');
     if (Date.now() - a.at > FRESH_MS) return out('too old');
 
     // 같은 완료에 대해 한 번만 보냅니다.
     const props = PropertiesService.getScriptProperties();
-    const key = `sent:${classId}`;
+    const key = `sent:${classId}:${personal}`;
     if (props.getProperty(key) === String(a.at)) return out('already sent');
     props.setProperty(key, String(a.at));
 

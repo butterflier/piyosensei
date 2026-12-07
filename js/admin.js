@@ -1,4 +1,4 @@
-import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=11';
+import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -131,7 +131,7 @@ $('adminList').addEventListener('click', async (e) => {
   if (b.dataset.reset) {
     const id = b.dataset.reset;
     if (!codes[id]) return;
-    await set(ref(db, `rooms/${id}/${codes[id]}/timer`), null);
+    await f.update(ref(db), { [`rooms/${id}/${codes[id]}/timer`]: null, [`rooms/${id}/${codes[id]}/personal`]: null });
     b.textContent = '초기화했어요';
     setTimeout(() => (b.textContent = '타이머 초기화'), 1500);
   }

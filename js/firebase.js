@@ -1,5 +1,5 @@
 // Firebase 앱 하나를 만들어 여러 모듈이 같이 씁니다.
-import { firebaseConfig } from './config.js?v=11';
+import { firebaseConfig } from './config.js?v=12';
 
 const V = '10.12.2';
 let cached;

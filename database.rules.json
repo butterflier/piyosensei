@@ -27,6 +27,14 @@
             ".write": "root.child('rooms').child($classId).child($code).child('key').val() === true && root.child('classes').child($classId).exists() && now >= root.child('classes').child($classId).child('startAt').val() && now <= root.child('classes').child($classId).child('endAt').val()",
             ".validate": "newData.hasChildren(['running', 'done', 'remaining', 'duration']) && newData.child('running').isBoolean() && newData.child('done').isBoolean() && newData.child('remaining').isNumber() && newData.child('duration').isNumber()"
           },
+          "personal": {
+            "$pid": {
+              "timer": {
+                ".write": "$pid.length >= 8 && $pid.length <= 20 && root.child('classes').child($classId).child('type').val() === 'homework' && root.child('rooms').child($classId).child($code).child('key').val() === true && now >= root.child('classes').child($classId).child('startAt').val() && now <= root.child('classes').child($classId).child('endAt').val()",
+                ".validate": "newData.hasChildren(['running', 'done', 'remaining', 'duration']) && newData.child('running').isBoolean() && newData.child('done').isBoolean() && newData.child('remaining').isNumber() && newData.child('duration').isNumber()"
+              }
+            }
+          },
           "presence": {
             "$client": {
               ".write": "root.child('rooms').child($classId).child($code).child('key').val() === true",

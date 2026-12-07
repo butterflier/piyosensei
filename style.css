@@ -473,3 +473,5 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
 .dl b { color: var(--accent); }
 .dl .chip { margin: 2px 4px 0 0; display: inline-block; }
 .type-tag { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-right: 6px; color: var(--sub); }
+
+.mode-tag { margin-top: 4px; font-size: 13px; color: var(--accent); }
