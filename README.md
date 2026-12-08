@@ -19,7 +19,7 @@
 
 1. Realtime Database를 만들고 `database.rules.json`을 규칙으로 게시합니다.
 2. Authentication > 로그인 방법에서 Google을 켭니다.
-3. Authentication > 설정 > 승인된 도메인에 `butterflier.github.io`를 추가합니다.
+3. Authentication > 설정 > 승인된 도메인에 `class.piyosensei.com`을 추가합니다. (사이트 주소: https://class.piyosensei.com, Cloudflare DNS의 `class` CNAME → `butterflier.github.io`, 프록시 끔)
 4. 프로젝트 설정 > 내 앱 > 웹 앱의 `firebaseConfig`(apiKey, authDomain, databaseURL, projectId, appId)를 `js/config.js`에 넣습니다.
 
 ## 로컬에서 실행
