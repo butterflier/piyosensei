@@ -484,3 +484,12 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
 .hw-table th { color: var(--sub); font-weight: 500; }
 .hw-full { color: #4f8a5b; font-weight: 700; }
 .hw-part { color: var(--accent); }
+
+/* 선생님 페이지로 가는 톱니바퀴 */
+.teacher-link {
+  position: fixed; top: 12px; right: 12px; z-index: 50;
+  display: grid; place-items: center; width: 40px; height: 40px;
+  color: #9E3B48; opacity: .5; border-radius: 50%;
+  transition: opacity .2s, transform .4s;
+}
+.teacher-link:hover, .teacher-link:focus-visible { opacity: 1; transform: rotate(60deg); }
