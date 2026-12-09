@@ -1,4 +1,6 @@
-import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=15';
+import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=16';
+import { notifyUrl } from './config.js?v=16';
+import { buildLog, logPath } from './learning-log.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -135,6 +137,7 @@ function renderList() {
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.startAt - b.startAt);
   $('adminList').innerHTML = list.length ? list.map((c) => {
     const st = classStatus(c, now);
+    if (c.archived) return archivedHtml(c);
     return `<li class="admin-item">
       <div class="class-main"><span class="class-name">${esc(c.title)}</span>
         <span class="class-dates"><span class="type-tag">${c.type === 'homework' ? '숙제' : '온라인'}</span>${esc(fmtDate(c.startDate))} ~ ${esc(fmtDate(c.endDate))} · ${c.minutes}분 · 코드 <b>${esc(codes[c.id] || '?')}</b></span></div>
@@ -142,9 +145,75 @@ function renderList() {
       <span class="admin-actions">
         <button class="icon-btn" data-edit="${esc(c.id)}">수정</button>
         <button class="icon-btn" data-reset="${esc(c.id)}">타이머 초기화</button>
+        <button class="icon-btn" data-archive="${esc(c.id)}">완료처리</button>
         <button class="icon-btn" data-del="${esc(c.id)}">삭제</button>
-      </span>${downloadsHtml(c.id, c)}</li>`;
+      </span>${downloadsHtml(c.id, c)}${archiveMsg[c.id] ? `<p class="hint archive-msg">${esc(archiveMsg[c.id])}</p>` : ''}</li>`;
   }).join('') : '<li class="empty">아직 수업이 없어요. 아래에서 만들어 주세요.</li>';
+}
+
+// 완료처리한 수업: 기록은 git에 있고 DB에는 수업 이름·기간과 로그 주소만 남아 있어요.
+function archivedHtml(c) {
+  const a = c.archived || {};
+  const link = a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">학습 로그 보기</a>` : '';
+  return `<li class="admin-item is-archived">
+      <div class="class-main"><span class="class-name">${esc(c.title)}</span>
+        <span class="class-dates"><span class="type-tag">${c.type === 'homework' ? '숙제' : '온라인'}</span>${esc(fmtDate(c.startDate))} ~ ${esc(fmtDate(c.endDate))} · ${c.minutes}분</span></div>
+      <span class="badge after">완료처리됨</span>
+      <span class="admin-actions"><button class="icon-btn" data-del="${esc(c.id)}">목록에서 지우기</button></span>
+      <div class="dl">${a.at ? `${esc(hm(a.at))}에 완료처리 · ` : ''}자료와 기록은 지웠어요${link}</div></li>`;
+}
+
+// ---------- 완료처리: 학습 로그를 git에 남기고 DB의 파일·기록을 지웁니다 ----------
+const archiveMsg = {};
+const archiving = new Set();
+function setArchiveMsg(id, t) { archiveMsg[id] = t; renderList(); }
+
+async function archiveClass(id) {
+  const c = classes[id];
+  const code = codes[id];
+  if (!c || c.archived || archiving.has(id)) return;
+  if (!notifyUrl) return setArchiveMsg(id, 'js/config.js의 notifyUrl(Apps Script 주소)이 비어 있어서 완료처리를 할 수 없어요.');
+  archiving.add(id);
+  const { db, ref, get, update } = f;
+  try {
+    setArchiveMsg(id, '학습 로그 만드는 중…');
+    const base = `rooms/${id}/${code}`;
+    const val = async (p) => (code || !p.startsWith('rooms/') ? (await get(ref(db, p))).val() : null);
+    // chunks(파일 본문)는 크니까 받지 않아요.
+    const [timer, file, downloads, personal, finished, homework] = await Promise.all([
+      val(`${base}/timer`), val(`${base}/file`), val(`${base}/downloads`), val(`${base}/personal`), val(`${base}/finished`), val(`homework/${id}`),
+    ]);
+    const at = f.now();
+    const user = A.auth.currentUser;
+    const content = buildLog({ id, cls: c, timer, file, downloads, personal, finished, homework, at, by: user?.email || '' });
+    const path = logPath(c, at);
+
+    setArchiveMsg(id, 'git에 학습 로그 저장하는 중…');
+    const idToken = await user.getIdToken();
+    const res = await fetch(notifyUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'archive', idToken, classId: id, path, content }),
+    });
+    let r;
+    try { r = JSON.parse(await res.text()); } catch { r = { ok: false, error: '스크립트 응답을 읽지 못했어요. Apps Script를 새 버전으로 배포했는지 확인해 주세요.' }; }
+    if (!r.ok) throw new Error(r.error || 'git 저장 실패');
+
+    // git에 저장된 걸 확인한 뒤에만 지워요.
+    setArchiveMsg(id, '파일과 기록 지우는 중…');
+    await update(ref(db), {
+      [`classes/${id}/archived`]: { at, url: r.url || '', path },
+      [`rooms/${id}`]: null,
+      [`homework/${id}`]: null,
+      [`adminCodes/${id}`]: null,
+    });
+    delete archiveMsg[id];
+    if (editing === id) stopEdit();
+  } catch (e) {
+    setArchiveMsg(id, `완료처리하지 못했어요. 아무것도 지우지 않았어요. (${e.message})`);
+  } finally {
+    archiving.delete(id);
+    renderList();
+  }
 }
 
 $('adminList').addEventListener('click', async (e) => {
@@ -158,6 +227,12 @@ $('adminList').addEventListener('click', async (e) => {
     await f.update(ref(db), { [`rooms/${id}/${codes[id]}/timer`]: null, [`rooms/${id}/${codes[id]}/personal`]: null });
     b.textContent = '초기화했어요';
     setTimeout(() => (b.textContent = '타이머 초기화'), 1500);
+  }
+  if (b.dataset.archive) {
+    const id = b.dataset.archive;
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = '한 번 더 누르면 로그 저장 후 파일 삭제'; return; }
+    b.disabled = true;
+    await archiveClass(id);
   }
   if (b.dataset.del) {
     const id = b.dataset.del;

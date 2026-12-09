@@ -1,5 +1,5 @@
 // Firebase 앱 하나를 만들어 여러 모듈이 같이 씁니다.
-import { firebaseConfig } from './config.js?v=15';
+import { firebaseConfig } from './config.js?v=16';
 
 const V = '10.12.2';
 let cached;
@@ -34,6 +34,7 @@ export const kstStart = (d) => Date.parse(`${d}T00:00:00+09:00`);
 export const kstEnd = (d) => Date.parse(`${d}T23:59:59.999+09:00`);
 
 export function classStatus(c, now) {
+  if (c.archived) return 'after'; // 완료처리한 수업
   if (now < c.startAt) return 'before';
   if (now > c.endAt) return 'after';
   return 'open';

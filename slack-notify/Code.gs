@@ -11,6 +11,9 @@ const FRESH_MS = 2 * 60 * 1000; // 완료 후 2분 안의 요청만 인정
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || '{}');
+    if (body.action === 'archive') {
+      try { return archiveLog(body); } catch (err) { return json({ ok: false, error: String(err && err.message || err) }); }
+    }
     const classId = String(body.classId || '');
     const code = String(body.code || '');
     if (!/^[\w-]{1,64}$/.test(classId) || !code || /[.#$\[\]\/]/.test(code) || code.length > 32) return out('bad request');
@@ -80,4 +83,68 @@ function cleanupExpiredFiles() {
     UrlFetchApp.fetch(`${base}/file.json`, Object.assign({ method: 'delete' }, opt));
     UrlFetchApp.fetch(`${base}/chunks.json`, Object.assign({ method: 'delete' }, opt));
   });
+}
+
+/**
+ * 수업 완료처리: 관리자 페이지가 만든 학습 로그(Markdown)를 GitHub 레포에 커밋합니다.
+ * 커밋이 성공했다는 응답을 받은 뒤에만 관리자 페이지가 Firebase의 파일·기록을 지웁니다.
+ *
+ * 스크립트 속성
+ *   GITHUB_TOKEN  로그 레포의 Contents 읽기/쓰기 권한만 있는 fine-grained 토큰
+ *   LOG_REPO      로그를 남길 레포 (예: butterflier/piyosensei-logs)
+ *
+ * 요청한 사람이 관리자인지는 그 사람의 Firebase 로그인 토큰으로 admins/{uid}를 읽어서 확인합니다
+ * (DB 규칙상 본인 것만 읽히고, 토큰이 가짜면 Firebase가 거절합니다).
+ */
+function archiveLog(body) {
+  const idToken = String(body.idToken || '');
+  const uid = tokenUid(idToken);
+  if (!uid) return json({ ok: false, error: '로그인 정보가 없어요' });
+  if (getJson(`${DB}/admins/${uid}.json?auth=${encodeURIComponent(idToken)}`) !== true) return json({ ok: false, error: '관리자만 완료처리할 수 있어요' });
+
+  const path = String(body.path || '');
+  const content = String(body.content || '');
+  if (!/^logs\/[^\/]+\/[^\/]+\.md$/.test(path) || path.indexOf('..') >= 0 || path.length > 200) return json({ ok: false, error: '로그 파일 이름이 이상해요' });
+  if (!content || content.length > 500000) return json({ ok: false, error: '로그 내용이 비었거나 너무 커요' });
+
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty('GITHUB_TOKEN');
+  const repo = props.getProperty('LOG_REPO');
+  if (!token || !repo) return json({ ok: false, error: 'Apps Script 스크립트 속성에 GITHUB_TOKEN과 LOG_REPO를 넣어 주세요' });
+
+  const url = `https://api.github.com/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const res = UrlFetchApp.fetch(url, {
+    method: 'put',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify({
+      message: `학습 로그: ${path.split('/').pop().replace(/\.md$/, '')}`,
+      content: Utilities.base64Encode(content, Utilities.Charset.UTF_8),
+    }),
+  });
+  const code = res.getResponseCode();
+  if (code !== 201 && code !== 200) {
+    let why = '';
+    try { why = JSON.parse(res.getContentText()).message || ''; } catch (err) {}
+    return json({ ok: false, error: `GitHub에 저장하지 못했어요 (${code} ${why})` });
+  }
+  const r = JSON.parse(res.getContentText());
+  return json({ ok: true, url: (r.content && r.content.html_url) || '', commit: (r.commit && r.commit.sha) || '' });
+}
+
+// Firebase 로그인 토큰(JWT)에서 uid만 꺼냅니다. 진짜인지는 위에서 Firebase가 확인합니다.
+function tokenUid(t) {
+  try {
+    const part = t.split('.')[1];
+    const pad = part + '==='.slice((part.length + 3) % 4);
+    const p = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(pad)).getDataAsString());
+    return /^[\w-]{1,128}$/.test(p.user_id || '') ? p.user_id : '';
+  } catch (err) {
+    return '';
+  }
+}
+
+function json(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
