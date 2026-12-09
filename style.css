@@ -495,3 +495,7 @@ a.btn { display: inline-block; text-decoration: none; }
   transition: opacity .2s, transform .4s;
 }
 .teacher-link:hover, .teacher-link:focus-visible { opacity: 1; transform: rotate(60deg); }
+
+/* 완료처리한 수업 */
+.admin-item.is-archived { opacity: .75; }
+.archive-msg { width: 100%; margin: 4px 0 0; color: var(--accent); }
