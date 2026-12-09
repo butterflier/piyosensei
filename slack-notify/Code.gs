@@ -93,14 +93,16 @@ function cleanupExpiredFiles() {
  *   GITHUB_TOKEN  로그 레포의 Contents 읽기/쓰기 권한만 있는 fine-grained 토큰
  *   LOG_REPO      로그를 남길 레포 (예: butterflier/piyosensei-logs)
  *
- * 요청한 사람이 관리자인지는 그 사람의 Firebase 로그인 토큰으로 admins/{uid}를 읽어서 확인합니다
- * (DB 규칙상 본인 것만 읽히고, 토큰이 가짜면 Firebase가 거절합니다).
+ * 요청한 사람이 관리자인지는 Firebase 로그인 토큰을 Google에 확인해 uid를 받고, admins/{uid}가 true인지 봅니다.
  */
 function archiveLog(body) {
   const idToken = String(body.idToken || '');
-  const uid = tokenUid(idToken);
-  if (!uid) return json({ ok: false, error: '로그인 정보가 없어요' });
-  if (getJson(`${DB}/admins/${uid}.json?auth=${encodeURIComponent(idToken)}`) !== true) return json({ ok: false, error: '관리자만 완료처리할 수 있어요' });
+  if (!idToken) return json({ ok: false, error: '로그인 정보가 없어요' });
+  const uid = verifiedUid(idToken);
+  if (!uid) return json({ ok: false, error: '로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요' });
+  const opt = { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  const admin = UrlFetchApp.fetch(`${DB}/admins/${uid}.json`, opt);
+  if (admin.getResponseCode() !== 200 || admin.getContentText() !== 'true') return json({ ok: false, error: '관리자만 완료처리할 수 있어요' });
 
   const path = String(body.path || '');
   const content = String(body.content || '');
@@ -133,16 +135,16 @@ function archiveLog(body) {
   return json({ ok: true, url: (r.content && r.content.html_url) || '', commit: (r.commit && r.commit.sha) || '' });
 }
 
-// Firebase 로그인 토큰(JWT)에서 uid만 꺼냅니다. 진짜인지는 위에서 Firebase가 확인합니다.
-function tokenUid(t) {
-  try {
-    const part = t.split('.')[1];
-    const pad = part + '==='.slice((part.length + 3) % 4);
-    const p = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(pad)).getDataAsString());
-    return /^[\w-]{1,128}$/.test(p.user_id || '') ? p.user_id : '';
-  } catch (err) {
-    return '';
-  }
+// Firebase 로그인 토큰이 진짜인지 Google(Identity Toolkit)에 물어보고 uid를 받습니다.
+// 토큰은 URL 길이 제한(2KB)을 넘을 수 있어서 POST 본문으로 보냅니다. API 키는 웹앱 config.js에 있는 공개용 값입니다.
+const FIREBASE_API_KEY = 'AIzaSyDdKN4kmZ68--SCXZEkQmvnkylviqrnGOQ';
+function verifiedUid(idToken) {
+  const res = UrlFetchApp.fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ idToken }),
+  });
+  if (res.getResponseCode() !== 200) return '';
+  const u = (JSON.parse(res.getContentText()).users || [])[0];
+  return u && /^[\w-]{1,128}$/.test(u.localId || '') ? u.localId : '';
 }
 
 function json(o) {
