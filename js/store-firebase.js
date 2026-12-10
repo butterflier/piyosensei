@@ -1,5 +1,5 @@
 // 수업 하나(초대코드 하나)의 타이머와 접속자를 Firebase로 공유합니다.
-import { fb } from './firebase.js?v=16';
+import { fb } from './firebase.js?v=17';
 
 // personal: 숙제 수업이면 학생(브라우저)마다 따로 쓰는 타이머 id. 없으면 수업 전체가 같은 타이머를 씁니다.
 export async function createFirebaseStore(classId, code, personal) {
