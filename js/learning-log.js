@@ -1,6 +1,6 @@
 // 수업 완료처리 때 git에 남길 학습 로그(Markdown)를 만듭니다.
 // 학생을 구분하는 브라우저 id(pid)는 남기지 않고 이름만 남깁니다.
-import { fmtDate } from './firebase.js?v=16';
+import { fmtDate } from './firebase.js?v=17';
 
 const kst = (t) => new Date(t + 9 * 3600e3);
 const pad = (n) => String(n).padStart(2, '0');
@@ -71,22 +71,25 @@ export function buildLog({ cls, timer, file, downloads, personal, finished, home
       if (!timer.done && a.type) out.push(`- 마지막 조작: ${actionName[a.type] || a.type}${a.by ? ` · ${a.by}` : ''} · ${dt(a.at)}`);
     } else out.push('타이머를 켠 기록이 없어요.');
     out.push('');
-    const byName = {};
-    for (const d of Object.values(downloads || {})) {
-      const x = byName[d.name] || (byName[d.name] = { name: d.name, first: d.at, count: 0 });
-      x.first = Math.min(x.first, d.at);
-      x.count++;
-    }
-    const dl = Object.values(byName).sort((a, b) => a.first - b.first);
+    Object.assign(data, {
+      timer: timer ? { startedAt: timer.startedAt ?? null, completedAt: timer.completedAt ?? null, done: !!timer.done, full: !!timer.full, pauses: timer.pauses || 0, lastAction: timer.lastAction || null } : null,
+    });
+  }
+
+  // 자료 다운로드 (온라인·숙제 같은 방식)
+  const byName = {};
+  for (const d of Object.values(downloads || {})) {
+    const x = byName[d.name] || (byName[d.name] = { name: d.name, first: d.at, count: 0 });
+    x.first = Math.min(x.first, d.at);
+    x.count++;
+  }
+  const dl = Object.values(byName).sort((a, b) => a.first - b.first);
+  if (!homeworkType || file || dl.length) {
     out.push(`## 자료 다운로드 (${dl.length}명)`, '');
     out.push(dl.length ? table(['학생', '처음 받은 시각', '받은 횟수'], dl.map((x) => [x.name, dt(x.first), `${x.count}번`])) : '받은 학생이 없어요.');
     out.push('');
-    Object.assign(data, {
-      timer: timer ? { startedAt: timer.startedAt ?? null, completedAt: timer.completedAt ?? null, done: !!timer.done, full: !!timer.full, pauses: timer.pauses || 0, lastAction: timer.lastAction || null } : null,
-      file: file ? { name: file.name, size: file.size, uploadedAt: file.uploadedAt } : null,
-      downloads: dl,
-    });
   }
+  if (!homeworkType || file || dl.length) Object.assign(data, { file: file ? { name: file.name, size: file.size, uploadedAt: file.uploadedAt } : null, downloads: dl });
 
   out.push('<details><summary>원본 데이터 (JSON)</summary>', '', '```json', JSON.stringify(data, null, 2), '```', '', '</details>', '');
   return out.join('\n');

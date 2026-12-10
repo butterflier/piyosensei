@@ -1,7 +1,7 @@
-import * as T from './timer.js?v=16';
-import { createApi } from './api.js?v=16';
-import { classStatus, fmtDate, cleanCode } from './firebase.js?v=16';
-import { notifyUrl } from './config.js?v=16';
+import * as T from './timer.js?v=17';
+import { createApi } from './api.js?v=17';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=17';
+import { notifyUrl } from './config.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -155,7 +155,7 @@ async function enterRoom(c, code) {
     ui.people.innerHTML = `<strong>${names.length}명</strong>이 ${room?.personal ? '함께 공부하는 중' : '함께 보는 중'} ${chips}${more}`;
   });
   ui.fileCard.hidden = true;
-  if (c.type !== 'homework') store.onFile((meta) => {
+  store.onFile((meta) => {
     if (!room || room.store !== store) return;
     room.file = meta && meta.chunks ? meta : null;
     ui.fileCard.hidden = !room.file;

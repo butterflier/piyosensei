@@ -1,6 +1,6 @@
-import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=16';
-import { notifyUrl } from './config.js?v=16';
-import { buildLog, logPath } from './learning-log.js?v=16';
+import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=17';
+import { notifyUrl } from './config.js?v=17';
+import { buildLog, logPath } from './learning-log.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,7 +116,12 @@ function homeworkHtml(id) {
 }
 
 function downloadsHtml(id, c) {
-  if (c.type === 'homework') return homeworkHtml(id);
+  const files = fileHtml(id, c);
+  return c.type === 'homework' ? files + homeworkHtml(id) : files;
+}
+
+// 올린 자료 PDF와 내려받은 학생 (온라인·숙제 같은 방식)
+function fileHtml(id, c) {
   const r = rooms[id] || {};
   const byName = {};
   for (const d of Object.values(r.downloads || {})) {
@@ -257,7 +262,6 @@ function startEdit(id) {
   const fl = rooms[id]?.file;
   $('fileNow').textContent = fl ? `지금 올려 둔 파일: ${fl.name} · 새 파일을 고르면 바뀌어요` : '';
   $('removeFileLabel').hidden = !fl;
-  syncType();
   $('formTitle').textContent = `수업 수정 · ${c.title}`;
   $('cancelEdit').hidden = false;
   form.scrollIntoView({ behavior: 'smooth' });
@@ -269,15 +273,11 @@ function stopEdit() {
   $('fileNow').textContent = '';
   $('removeFileLabel').hidden = true;
   $('progress').textContent = '';
-  syncType();
   $('formTitle').textContent = '새 수업 만들기';
   $('cancelEdit').hidden = true;
   $('formError').textContent = '';
 }
 $('cancelEdit').onclick = stopEdit;
-
-function syncType() { $('fileRow').hidden = form.type.value !== 'online'; }
-form.querySelectorAll('input[name=type]').forEach((r) => r.addEventListener('change', syncType));
 
 function readBase64(file) {
   return new Promise((resolve, reject) => {
@@ -315,7 +315,7 @@ form.addEventListener('submit', async (e) => {
   if (!code) return (err.textContent = '초대코드를 입력해 주세요.');
   if (endDate.value < startDate.value) return (err.textContent = '종료일이 시작일보다 빨라요.');
   const type = form.type.value === 'homework' ? 'homework' : 'online';
-  const file = type === 'online' ? form.file.files[0] : null;
+  const file = form.file.files[0] || null;
   if (file && !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return (err.textContent = 'PDF 파일만 올릴 수 있어요.');
   if (file && file.size > MAX_FILE) return (err.textContent = '파일이 20MB보다 커요.');
 
@@ -337,7 +337,7 @@ form.addEventListener('submit', async (e) => {
     for (const [k, v] of Object.entries(prev)) if (k !== 'key' && k !== 'presence') changes[`rooms/${id}/${code}/${k}`] = v;
     changes[`rooms/${id}/${old}`] = null;
   }
-  const dropFile = type === 'homework' || form.removeFile.checked;
+  const dropFile = form.removeFile.checked;
   if (dropFile && !file) { changes[`rooms/${id}/${code}/file`] = null; changes[`rooms/${id}/${code}/chunks`] = null; }
   $('save').disabled = true;
   try {
