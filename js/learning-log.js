@@ -1,6 +1,6 @@
 // 수업 완료처리 때 git에 남길 학습 로그(Markdown)를 만듭니다.
 // 학생을 구분하는 브라우저 id(pid)는 남기지 않고 이름만 남깁니다.
-import { fmtDate } from './firebase.js?v=18';
+import { fmtDate } from './firebase.js?v=19';
 
 const kst = (t) => new Date(t + 9 * 3600e3);
 const pad = (n) => String(n).padStart(2, '0');
