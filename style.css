@@ -359,7 +359,7 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
 /* 수업 목록: 승차권 모양 티켓 (오른쪽 꼬리표에 타이머 분) */
 .class-item {
   --tk-line: var(--pink); --tk-perf: var(--line); --tk-stub: var(--pink-bg); --tk-text: var(--accent);
-  position: relative; overflow: hidden;
+  position: relative;
   width: 100%; min-height: 118px;
   display: flex; align-items: stretch;
   text-align: left; font: inherit; color: var(--ink);
@@ -374,9 +374,9 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
   width: 26px; height: 26px; border-radius: 50%;
   background: var(--card); border: 2px solid var(--tk-line);
 }
-.tk-notch.top { top: -14px; }
-.tk-notch.bottom { bottom: -14px; }
-.class-main { flex: 1; min-width: 0; padding: 18px 24px; display: flex; flex-direction: column; gap: 5px; }
+.tk-notch.top { top: -14px; clip-path: inset(12px -4px -4px -4px); }
+.tk-notch.bottom { bottom: -14px; clip-path: inset(-4px -4px 12px -4px); }
+.class-main { flex: 1; min-width: 0; border-radius: 14px 0 0 14px; padding: 18px 24px; display: flex; flex-direction: column; gap: 5px; }
 .tk-kind { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--tk-text); }
 .tk-kind { flex-wrap: wrap; row-gap: 4px; }
 .tk-kind > span { white-space: nowrap; }
@@ -385,11 +385,12 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
 .tk-kind i { width: 4px; height: 4px; background: var(--tk-line); }
 .class-name { font-family: var(--title); font-size: 22px; display: block; overflow-wrap: anywhere; }
 .class-dates { font-size: 14px; color: var(--sub); }
-.tk-perf { flex: none; width: 0; border-left: 3px dotted var(--tk-perf); margin: 16px 0; }
+.tk-perf { flex: none; width: 0; border-left: 3px dotted var(--tk-perf); margin: 12px 0; }
 .tk-stub {
   flex: none; width: 138px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: var(--tk-stub); color: var(--tk-text);
+  border-radius: 0 14px 14px 0;
 }
 .tk-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; }
 .tk-min { font-family: var(--title); font-size: 40px; line-height: 1.05; }
@@ -409,7 +410,13 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
 .class-item.is-after { --tk-line: #C8C8C8; --tk-perf: #DDDDDD; --tk-stub: #F1F1F1; --tk-text: #707070; background: #FAFAFA; color: #707070; }
 .class-item.is-after .class-name, .class-item.is-after .class-dates { color: #707070; }
 .class-item.is-after .badge { border-color: #C8C8C8; color: #707070; background: transparent; }
-.class-item.is-after .tk-notch { background: var(--card); }
+/* 종료: 꼬리표를 떼어낸 모양. 절취선이 오른쪽 끝이 된다 */
+.class-item.is-after { width: calc(100% - 139px); border-right: 3px dotted var(--tk-perf); border-radius: 16px 0 0 16px; }
+.class-item.is-after .tk-perf, .class-item.is-after .tk-stub { display: none; }
+.class-item.is-after .class-main { border-radius: 14px 0 0 14px; }
+.class-item.is-after .tk-notch { right: -15px; }
+.class-item.is-after .tk-notch.top { clip-path: inset(12px 13px -4px -4px); }
+.class-item.is-after .tk-notch.bottom { clip-path: inset(-4px 13px 12px -4px); }
 .class-item.is-before:hover .class-main, .class-item.is-after:hover .class-main { background: transparent; }
 
 /* 코드 입력, 닫힘 */
@@ -443,6 +450,7 @@ dialog p { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
   .tk-notch { right: 84px; }
   .tk-min { font-size: 30px; }
   .tk-kind .tk-en, .tk-kind i { display: none; }
+  .class-item.is-after { width: calc(100% - 97px); }
 }
 
 /* 관리자 */
