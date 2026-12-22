@@ -1,6 +1,6 @@
-import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=17';
-import { notifyUrl } from './config.js?v=17';
-import { buildLog, logPath } from './learning-log.js?v=17';
+import { fb, fbAuth, cleanCode, kstStart, kstEnd, classStatus, fmtDate } from './firebase.js?v=18';
+import { notifyUrl } from './config.js?v=18';
+import { buildLog, logPath } from './learning-log.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

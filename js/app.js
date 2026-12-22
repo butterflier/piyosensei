@@ -1,7 +1,7 @@
-import * as T from './timer.js?v=17';
-import { createApi } from './api.js?v=17';
-import { classStatus, fmtDate, cleanCode } from './firebase.js?v=17';
-import { notifyUrl } from './config.js?v=17';
+import * as T from './timer.js?v=18';
+import { createApi } from './api.js?v=18';
+import { classStatus, fmtDate, cleanCode } from './firebase.js?v=18';
+import { notifyUrl } from './config.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -95,13 +95,20 @@ function renderList() {
   }
   const now = api.now();
   const label = { open: '공개 중', before: '공개 전', after: '종료' };
-  const html = classes.map((c, i) => {
+  const stub = { open: '입장하기 ›', before: '공개 전', after: '종료' };
+  const html = classes.map((c) => {
     const st = classStatus(c, now);
-    return `<li><button type="button" class="class-item${st === 'open' ? '' : ' is-closed'}" data-id="${esc(c.id)}">
-      <span class="class-num">${i + 1}</span>
-      <span class="class-main"><span class="class-name">${esc(c.title)}</span>
-      <span class="class-dates">${c.type === 'homework' ? '숙제' : '온라인'} · ${esc(periodText(c))} · ${c.minutes}분 타이머</span></span>
-      <span class="badge ${st}">${label[st]}</span></button></li>`;
+    const hw = c.type === 'homework';
+    return `<li><button type="button" class="class-item ticket is-${st}" data-id="${esc(c.id)}">
+      <span class="tk-notch top" aria-hidden="true"></span><span class="tk-notch bottom" aria-hidden="true"></span>
+      <span class="class-main">
+        <span class="tk-kind"><span class="tk-en">${hw ? 'HOMEWORK' : 'ONLINE'}</span><i aria-hidden="true"></i><span>${hw ? '숙제' : '온라인'} 수업</span><span class="badge ${st}">${label[st]}</span></span>
+        <span class="class-name">${esc(c.title)}</span>
+        <span class="class-dates">공개 ${esc(periodText(c))}</span>
+      </span>
+      <span class="tk-perf" aria-hidden="true"></span>
+      <span class="tk-stub"><span class="tk-label">TIMER</span><span class="tk-min">${c.minutes}<small>분</small></span><span class="tk-go">${stub[st]}</span></span>
+    </button></li>`;
   }).join('');
   if (html !== lastListHtml) { lastListHtml = html; ui.classList.innerHTML = html; }
 }
